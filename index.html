@@ -3372,8 +3372,318 @@
     checkAllSaveSources();
   })();
 </script>
+<!-- === ОБНОВА V20: ГЛУБОКАЯ ДВИЖКОВАЯ ОПТИМИЗАЦИЯ ПОД СЛАБЫЕ СМАРТФОНЫ === -->
+<style>
+  /* Принудительный перевод всех анимируемых элементов на GPU (видеочип) */
+  #app, .arena, .battlefield, .hero-unit, .mob-box, .pro-btn, .upg-card, .dmg-float {
+    transform: translateZ(0);
+    backface-visibility: hidden;
+  }
+  /* Изоляция перерисовок между верхней ареной и нижней панелью */
+  .arena, .panel-area, .skills-bar, .bottom-nav {
+    contain: layout paint style;
+  }
+</style>
+
+<script>
+  (function initDeepEngineOptimizationV20() {
+    const bf = document.getElementById("battlefield");
+    const arena = document.getElementById("arena");
+    const isLowEndMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+    // 1. OBJECT POOLING: Пул из 24 готовых частиц для искр, волн и разрезов (0 выделений памяти в бою)
+    const SPARK_POOL_SIZE = 24;
+    const sparkPool = [];
+    let sparkCursor = 0;
+
+    for (let i = 0; i < SPARK_POOL_SIZE; i++) {
+      const sp = document.createElement("div");
+      sp.style.cssText = "position:absolute;width:6px;height:6px;border-radius:50%;pointer-events:none;z-index:17;opacity:0;will-change:transform,opacity;";
+      bf.appendChild(sp);
+      sparkPool.push(sp);
+    }
+
+    // Пул из 4 готовых ударных волн
+    const ringPool = [];
+    let ringCursor = 0;
+    for (let i = 0; i < 4; i++) {
+      const r = document.createElement("div");
+      r.style.cssText = "position:absolute;right:65px;bottom:24px;width:44px;height:22px;border:3px solid #fde047;border-radius:50%;pointer-events:none;z-index:14;opacity:0;will-change:transform,opacity;";
+      bf.appendChild(r);
+      ringPool.push(r);
+    }
+
+    // Перехватываем создание лишних DOM-частиц и направляем их в быстрый пул
+    const origAppendChild = bf.appendChild.bind(bf);
+    bf.appendChild = function(node) {
+      if (node && node.classList) {
+        if (node.classList.contains("hit-spark")) {
+          const sp = sparkPool[sparkCursor];
+          sparkCursor = (sparkCursor + 1) % SPARK_POOL_SIZE;
+          sp.style.transition = "none";
+          sp.style.background = node.style.background || "#38bdf8";
+          sp.style.right = node.style.right || "65px";
+          sp.style.bottom = node.style.bottom || "35px";
+          sp.style.opacity = "1";
+          sp.style.transform = "translate3d(0,0,0) scale(1.2)";
+          const sx = node.style.getPropertyValue("--sx") || "20px";
+          const sy = node.style.getPropertyValue("--sy") || "-20px";
+          requestAnimationFrame(() => {
+            sp.style.transition = "transform 0.36s ease-out, opacity 0.36s ease-out";
+            sp.style.transform = `translate3d(${sx},${sy},0) scale(0)`;
+            sp.style.opacity = "0";
+          });
+          return sp;
+        }
+        if (node.classList.contains("shockwave-ring")) {
+          const r = ringPool[ringCursor];
+          ringCursor = (ringCursor + 1) % ringPool.length;
+          r.style.transition = "none";
+          r.style.opacity = "1";
+          r.style.transform = "translate3d(0,0,0) scale(0.4)";
+          requestAnimationFrame(() => {
+            r.style.transition = "transform 0.35s ease-out, opacity 0.35s ease-out";
+            r.style.transform = "translate3d(0,0,0) scale(3.2)";
+            r.style.opacity = "0";
+          });
+          return r;
+        }
+      }
+      return origAppendChild(node);
+    };
+
+    // 2. ТРОТТЛИНГ ИНТЕРФЕЙСА (МАКСИМУМ 10 ОБНОВЛЕНИЙ DOM В СЕКУНДУ ВМЕСТО 60+)
+    let uiDirty = false;
+    let forceFullNext = false;
+    const rawRenderAll = window.renderAll;
+
+    window.renderAll = function(force) {
+      if (force) {
+        forceFullNext = true;
+        rawRenderAll(true);
+        return;
+      }
+      uiDirty = true;
+    };
+
+    setInterval(() => {
+      if (uiDirty) {
+        uiDirty = false;
+        rawRenderAll(forceFullNext);
+        forceFullNext = false;
+      }
+    }, 100);
+
+    // 3. ОПТИМИЗАЦИЯ СНЕГОПАДА И УДАЛЕНИЕ ВИСЯЩИХ ЭЛЕМЕНТОВ
+    // Ограничиваем частоту появления снежинок на слабых телефонах без отключения самого эффекта
+    const origArenaAppend = arena.appendChild.bind(arena);
+    arena.appendChild = function(node) {
+      if (node && node.classList && node.classList.contains("snowflake")) {
+        const currentFlakes = arena.getElementsByClassName("snowflake").length;
+        const maxFlakes = isLowEndMobile ? 6 : 14;
+        if (currentFlakes >= maxFlakes) return node;
+      }
+      return origArenaAppend(node);
+    };
+
+    // 4. АДАПТИВНЫЙ МАСШТАБ WEBGL-ШЕЙДЕРА ДЛЯ СЛАБЫХ GPU (0.5x НА ТЕЛЕФОНАХ = В 4 РАЗА БЫСТРЕЕ)
+    if (gl && glC) {
+      let cachedW = 0, cachedH = 0;
+      const mobileScale = isLowEndMobile ? 0.5 : 0.9;
+
+      function syncOptimalCanvasSize() {
+        const w = Math.max(1, Math.floor(arena.clientWidth * mobileScale));
+        const h = Math.max(1, Math.floor(arena.clientHeight * mobileScale));
+        if (w !== cachedW || h !== cachedH) {
+          cachedW = w;
+          cachedH = h;
+          glC.width = w;
+          glC.height = h;
+          gl.viewport(0, 0, w, h);
+        }
+      }
+      syncOptimalCanvasSize();
+      window.addEventListener("resize", syncOptimalCanvasSize);
+    }
+
+    // 5. ПЛАШКА ВЕРСИИ В УГЛУ НАСТРОЕК, ЧТОБЫ ТЫ ВИДЕЛ, ЧТО ОБНОВА ВЫКАТИЛАСЬ
+    const setTitle = document.querySelector("#set-modal .box-modal > div");
+    if (setTitle && !setTitle.textContent.includes("v2.0")) {
+      setTitle.innerHTML = `⚙️ Настройки Игры <span style="font-size:12px;color:#4ade80;">(v2.0)</span>`;
+    }
+  })();
+</script>
+
+<!-- === ФИКС V20.1: ВОЗВРАЩАЕМ ВИДИМОСТЬ КОМБО И ВСЕХ СПЕЦЭФФЕКТОВ ПОВЕРХ СЛОЁВ === -->
+<style>
+  /* Снимаем обрезание слоёв, чтобы искры, ударные волны и комбо всегда были видны */
+  .arena, .panel-area, .skills-bar, .bottom-nav {
+    contain: none !important;
+  }
+  .combo-hud {
+    z-index: 30 !important;
+    transform: translateZ(10px) !important;
+  }
+  .hit-spark, .shockwave-ring, .slash-fx, .dmg-float {
+    z-index: 25 !important;
+  }
+</style>
+<!-- === ФИКС V20.2: ВОЗВРАЩАЕМ ВСЕ ИСКРЫ, КОМБО И УДАРНЫЕ ВОЛНЫ === -->
+<style>
+  .arena, .panel-area, .skills-bar, .bottom-nav { contain: none !important; }
+  .combo-hud { z-index: 30 !important; display: block !important; }
+  .hit-spark, .shockwave-ring, .slash-fx, .dmg-float { z-index: 25 !important; }
+</style>
+<script>
+  (function restoreVisualEffects() {
+    // Возвращаем стандартное отображение всех искр и волн поверх арены
+    const bf = document.getElementById("battlefield");
+    if (bf && bf.appendChild !== Element.prototype.appendChild) {
+      bf.appendChild = Element.prototype.appendChild.bind(bf);
+    }
+  })();
+</script>
+<!-- === БАЛАНС-ПАТЧ V20.3: ВЫРАВНИВАЕМ УРОН И HP ПОСЛЕ 100-Й ВОЛНЫ === -->
+<script>
+  (function balanceLateWavesV20_3() {
+    // 1. Делаем рост HP врагов более мягким (1.148^волна вместо 1.175), чтобы не было скачка в триллионы после 100 волны
+    window.spawnWave = function() {
+      const w = S.curWave || 1;
+      const isBoss = w % 5 === 0;
+      const baseHp = Math.floor(38 * Math.pow(1.148, w - 1));
+
+      for (let i = 0; i < 8; i++) {
+        if (i === 4) {
+          maxHps[4] = isBoss ? Math.floor(baseHp * 2.6) : Math.floor(baseHp * 1.2);
+        } else {
+          maxHps[i] = isBoss ? Math.floor(baseHp * 0.55) : baseHp;
+        }
+        hps[i] = maxHps[i];
+      }
+      document.getElementById("m4").classList.toggle("boss", isBoss);
+      updateBars();
+    };
+
+    // 2. Усиливаем рост урона от ATK (+13.2% за уровень) и делаем цены улучшений плавнее (1.145^lvl)
+    window.stats = function() {
+      let gPct = 0;
+      for (let id in S.gear) gPct += GEAR.at(id).b * S.gear[id];
+      const tPts = S.tree.reduce((a, b) => a + b, 0);
+      const eMult = 1 + S.elite.aura * 0.4 + S.elite.pet * 1.0;
+      const rebMult = Math.pow(2, S.rebirths || 0);
+
+      const atkBase = 15 * Math.pow(1.132, S.st.atk.l - 1) + (S.st.atk.l - 1) * 8;
+      let atk = atkBase * (1 + gPct / 160) * (1 + tPts * 0.16) * eMult * rebMult;
+
+      if (document.querySelector("#potions-box")?.textContent.includes("Активно")) atk *= 2.5;
+      const hp = 100 + (S.st.hp.l - 1) * 35;
+      let aspd = Math.min(6.5, 1.15 + (S.st.aspd.l - 1) * 0.08 + S.tree.at(2) * 0.1);
+      if (haste) aspd *= 1.6;
+      const cDmg = 1.5 + (S.st.crit.l - 1) * 0.1 + S.tree.at(3) * 0.15;
+      const cCh = Math.min(0.85, 0.10 + (S.st.cch.l - 1) * 0.015 + S.tree.at(4) * 0.05);
+      return { atk, hp, aspd, cDmg, cCh };
+    };
+
+    for (let k in S.st) {
+      const l = S.st[k].l || 1;
+      S.st[k].c = Math.floor(15 * Math.pow(1.145, l - 1) + l * 4);
+    }
+
+    spawnWave();
+    renderAll(true);
+    save();
+  })();
+</script>
+<!-- === ФИКС V20.4: РАБОЧИЙ СЧЁТЧИК КОМБО И РЕЖИМ ЯРОСТИ === -->
+<script>
+  (function fixComboCounterV20_4() {
+    const comboHud = document.getElementById("combo-hud");
+    const comboVal = document.getElementById("combo-val");
+    const comboSub = document.getElementById("combo-sub");
+    const hero = document.getElementById("hero");
+
+    let liveCombo = 0;
+    let resetTimer = null;
+    let isFury = false;
+
+    // Подключаем бонус +50% к урону в Режиме Ярости (от 25 комбо)
+    const curStats = window.stats;
+    window.stats = function() {
+      const s = curStats();
+      if (isFury) s.atk *= 1.5;
+      return s;
+    };
+
+    // Оборачиваем текущий удар мечом, чтобы каждый удар набивал комбо
+    const curStrike = window.strikeAll;
+    window.strikeAll = function(dmg, crit) {
+      curStrike(dmg, crit);
+
+      liveCombo++;
+      if (comboHud && comboVal) {
+        comboHud.style.display = "block";
+        comboVal.textContent = `${liveCombo} HIT`;
+        comboHud.style.transform = "scale(1.18)";
+        setTimeout(() => { comboHud.style.transform = "scale(1)"; }, 70);
+
+        if (liveCombo >= 25 && !isFury) {
+          isFury = true;
+          comboHud.classList.add("fury");
+          if (hero) hero.classList.add("hero-fury-aura");
+          if (comboSub) comboSub.textContent = "🔥 FURY (+50% ATK)";
+          floatDmg("🔥 РЕЖИМ ЯРОСТИ (+50% ATK)!", true);
+        }
+      }
+
+      clearTimeout(resetTimer);
+      resetTimer = setTimeout(() => {
+        liveCombo = 0;
+        isFury = false;
+        if (comboHud) {
+          comboHud.style.display = "none";
+          comboHud.classList.remove("fury");
+        }
+        if (hero) hero.classList.remove("hero-fury-aura");
+        if (comboSub) comboSub.textContent = "COMBO";
+      }, 2500);
+    };
+  })();
+</script>
+<!-- === ФИКС V20.5: ЖИВАЯ АНИМАЦИЯ РЫВКА И ВЗМАХА МЕЧОМ ПРИ ЛЮБОЙ СКОРОСТИ === -->
+<style>
+  /* Принудительный приоритет рывка героя поверх GPU-ускорения */
+  #hero.hero-unit {
+    transition: transform 0.08s cubic-bezier(0.2, 0.9, 0.3, 1.2) !important;
+  }
+  #hero.hero-unit.hero-dash {
+    transform: translate3d(135px, -6px, 0) rotate(22deg) scale(1.14) !important;
+  }
+  body.pc-mode #hero.hero-unit.hero-dash {
+    transform: translate3d(calc(96vw - 380px), -6px, 0) rotate(22deg) scale(1.2) !important;
+  }
+</style>
+
+<script>
+  (function fixHeroDashAnimation() {
+    const hero = document.getElementById("hero");
+    const prevStrikeAnim = window.strikeAll;
+
+    window.strikeAll = function(dmg, crit) {
+      if (hero) {
+        // Сбрасываем старый рывок мгновенно, чтобы каждый новый удар срабатывал чётко
+        hero.classList.remove("hero-dash");
+        void hero.offsetWidth;
+        hero.classList.add("hero-dash");
+        setTimeout(() => hero.classList.remove("hero-dash"), 95);
+      }
+      prevStrikeAnim(dmg, crit);
+    };
+  })();
+</script>
 </body>
 </html>
+
+
 
 
 
