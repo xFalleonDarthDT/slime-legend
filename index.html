@@ -3780,6 +3780,46 @@
 </script>
 </body>
 </html>
+<!-- === ИНТЕРАКТИВНОЕ ИЗМЕНЕНИЕ ВЕРСИИ ПРЯМО В НАСТРОЙКАХ === -->
+<script>
+  (function editableGameVersion() {
+    let curVer = localStorage.getItem("slime_custom_ver") || "2.2";
+
+    function syncVersionUI() {
+      const setTitle = document.querySelector("#set-modal .box-modal > div");
+      if (setTitle) {
+        setTitle.innerHTML = `⚙️ Настройки Игры <span style="font-size:13px;color:#38bdf8;">v${curVer}</span>`;
+      }
+      const badge = document.getElementById("ver-edit-btn");
+      if (badge) badge.textContent = "v" + curVer + " ✏️";
+    }
+
+    const setTable = document.querySelector("#set-modal .g-table");
+    if (setTable && !document.getElementById("row-game-ver")) {
+      const row = document.createElement("div");
+      row.className = "g-row";
+      row.id = "row-game-ver";
+      row.innerHTML = `
+        <span style="color:#94a3b8;">Версия игры:</span>
+        <button class="opt-btn active" id="ver-edit-btn" onclick="changeVersionManual()">v${curVer} ✏️</button>
+      `;
+      setTable.appendChild(row);
+    }
+
+    window.changeVersionManual = function() {
+      const next = prompt("Введи новый номер версии игры:", curVer);
+      if (next && next.trim()) {
+        curVer = next.trim();
+        localStorage.setItem("slime_custom_ver", curVer);
+        syncVersionUI();
+      }
+    };
+
+    syncVersionUI();
+  })();
+</script>
+</body>
+</html>
 
 
 
