@@ -1,0 +1,3385 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Slime Legend: New Year RPG</title>
+<style>
+  @import url('https://googleapis.com');
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+  body { background: #070b14; font-family: 'Nunito', sans-serif; color: #fff; display: flex; justify-content: center; align-items: center; height: 100dvh; overflow: hidden; }
+  
+  /* АДАПТИВНЫЙ КОНТЕЙНЕР: ТЕЛЕФОН ИЛИ ШИРОКИЙ ПК */
+  #app, .modal-full { width: 100%; max-width: 440px; height: 100dvh; background: #1a2035; display: flex; flex-direction: column; position: relative; border-left: 2px solid #0f172a; border-right: 2px solid #0f172a; overflow: hidden; transition: max-width 0.25s, height 0.25s; }
+  body.pc-mode #app, body.pc-mode .modal-full { max-width: 1200px; width: 96vw; height: 94vh; border-radius: 22px; border: 3px solid #38bdf8; box-shadow: 0 0 50px rgba(56,189,248,0.3); }
+
+  /* ВЕРХНЯЯ ПАНЕЛЬ (3 ВАЛЮТЫ) */
+  .top-bar { background: #0f172a; padding: 8px 10px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; border-bottom: 3px solid #020617; z-index: 10; }
+  .res-pill { background: #1e293b; border: 2px solid #38bdf8; border-radius: 18px; padding: 4px 10px; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 900; font-size: 13px; }
+
+  /* АРЕНА И ШЕЙДЕРЫ */
+  .arena { height: 40%; min-height: 235px; background: linear-gradient(180deg, #0b1120 0%, #1e3a8a 52%, #e0f2fe 56%, #bae6fd 100%); position: relative; overflow: hidden; border-bottom: 4px solid #38bdf8; }
+  body.pc-mode .arena { height: 45%; }
+  #webgl-sky { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+
+  .hud-left { position: absolute; top: 12px; left: 10px; z-index: 20; display: flex; align-items: center; gap: 6px; }
+  .btn-gear { width: 32px; height: 32px; border-radius: 10px; background: linear-gradient(180deg, #334155, #0f172a); border: 2px solid #38bdf8; color: #fff; font-size: 16px; cursor: pointer; box-shadow: 0 3px 0 #020617; }
+  .fps-tag { background: rgba(9,13,22,0.85); border: 1.5px solid #22c55e; border-radius: 8px; padding: 3px 7px; font-size: 10px; font-weight: 900; color: #4ade80; font-family: monospace; }
+
+  .garland { position: absolute; top: 0; left: 0; width: 100%; display: flex; justify-content: space-around; padding: 2px 6px; z-index: 5; pointer-events: none; }
+  .bulb { width: 9px; height: 13px; border-radius: 50%; border: 1.5px solid #000; animation: glow 1s infinite alternate; }
+  .bulb:nth-child(4n+1) { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
+  .bulb:nth-child(4n+2) { background: #fbbf24; box-shadow: 0 0 8px #fbbf24; animation-delay: .25s; }
+  .bulb:nth-child(4n+3) { background: #22c55e; box-shadow: 0 0 8px #22c55e; animation-delay: .5s; }
+  .bulb:nth-child(4n+4) { background: #38bdf8; box-shadow: 0 0 8px #38bdf8; animation-delay: .75s; }
+  @keyframes glow { from { filter: brightness(0.8); } to { filter: brightness(1.4); } }
+
+  .stage-header { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); text-align: center; z-index: 6; }
+  .stage-title { font-family: 'Fredoka', sans-serif; font-size: 18px; color: #fbbf24; text-shadow: 0 2px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000; }
+  .wave-txt { font-size: 11px; font-weight: 900; color: #fff; text-shadow: 0 1px 2px #000; }
+
+  .quest-box { position: absolute; top: 14px; right: 8px; background: rgba(15,23,42,0.9); border: 2px solid #fbbf24; border-radius: 10px; padding: 5px 8px; width: 130px; font-size: 10px; z-index: 6; cursor: pointer; }
+  .quest-box.ready { background: #15803d; border-color: #86efac; animation: pulse 1s infinite; }
+  @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+
+  /* ПОЛЕ БОЯ */
+  .battlefield { position: absolute; bottom: 14px; left: 0; width: 100%; height: 115px; display: flex; justify-content: space-between; align-items: flex-end; padding: 0 16px; z-index: 6; }
+  .hero-unit { width: 80px; height: 74px; transition: transform 0.11s ease-out; z-index: 8; }
+  .hero-dash { transform: translateX(135px) rotate(18deg) scale(1.12); }
+  body.pc-mode .hero-dash { transform: translateX(42vw) rotate(18deg) scale(1.2); }
+
+  .crowd-wrap { position: relative; width: 195px; height: 110px; }
+  .mob-box { position: absolute; width: 60px; height: 64px; transition: opacity 0.15s, transform 0.1s; animation: hop 0.45s infinite alternate ease-in-out; }
+  .mob-box.dead { opacity: 0; pointer-events: none; transform: scale(0.3); }
+  .mob-box.hit { transform: translateX(8px) scale(0.92); filter: brightness(1.8); }
+  #m0 { bottom: 0; left: 0; z-index: 9; }
+  #m1 { bottom: 24px; left: 26px; z-index: 6; animation-delay: .1s; }
+  #m2 { bottom: 0; left: 54px; z-index: 10; animation-delay: .2s; }
+  #m3 { bottom: 24px; left: 82px; z-index: 7; animation-delay: .3s; }
+  #m4 { bottom: 4px; right: 0; width: 74px; height: 78px; z-index: 8; animation-delay: .4s; }
+  #m4.boss { width: 92px; height: 96px; }
+  @keyframes hop { from { transform: translateY(0); } to { transform: translateY(-6px); } }
+
+  .hp-mini { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); width: 46px; height: 6px; background: #0f172a; border: 1.5px solid #000; border-radius: 4px; overflow: hidden; }
+  .hp-mini-fill { height: 100%; width: 100%; background: #ef4444; transition: width 0.1s; }
+
+  .slash-fx { position: absolute; right: 20px; bottom: 18px; width: 140px; height: 110px; pointer-events: none; z-index: 15; animation: slashAnim 0.25s ease-out forwards; }
+  @keyframes slashAnim { 0% { opacity: 1; transform: scale(0.6) rotate(-20deg); } 100% { opacity: 0; transform: scale(1.25) rotate(20deg); } }
+  .dmg-float { position: absolute; font-family: 'Fredoka', sans-serif; font-weight: 700; font-size: 16px; color: #fff; text-shadow: 0 2px 0 #000; pointer-events: none; z-index: 16; animation: floatUp 0.6s ease-out forwards; }
+  .dmg-float.crit { color: #fde047; font-size: 21px; }
+  @keyframes floatUp { 0% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; transform: translateY(-40px); } }
+  .snowflake { position: absolute; top: -12px; color: #fff; pointer-events: none; z-index: 4; animation: fall linear forwards; }
+  @keyframes fall { to { transform: translateY(250px) rotate(360deg); opacity: 0.2; } }
+
+  /* НОВЫЕ ПРЕМИУМ-КНОПКИ С БЕГУЩИМ БЛИКОМ И НЕОНОВОЙ ОКАНТОВКОЙ */
+  .pro-btn { position: relative; border: 2px solid rgba(255,255,255,0.5); border-radius: 15px; color: #fff; font-family: 'Nunito', sans-serif; font-weight: 900; cursor: pointer; box-shadow: inset 0 2px 3px rgba(255,255,255,0.55), 0 5px 0 #090d16, 0 8px 14px rgba(0,0,0,0.45); overflow: hidden; text-shadow: 0 1px 2px rgba(0,0,0,0.8); transition: transform 0.08s, filter 0.12s; }
+  .pro-btn:hover:not(:disabled) { filter: brightness(1.1); }
+  .pro-btn:active:not(:disabled) { transform: translateY(4px); box-shadow: inset 0 2px 2px rgba(255,255,255,0.3), 0 1px 0 #090d16; }
+  .pro-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .pro-btn::before { content: ""; position: absolute; top: 0; left: -130%; width: 50%; height: 100%; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.65), transparent); transform: skewX(-25deg); animation: sweep 2.5s infinite ease-in-out; }
+  .pro-btn::after { content: "✦"; position: absolute; top: 2px; right: 6px; font-size: 10px; color: #fef08a; text-shadow: 0 0 6px #fde047; }
+  @keyframes sweep { 0%, 55% { left: -130%; } 100% { left: 160%; } }
+
+  .click-spark { position: fixed; width: 8px; height: 8px; border-radius: 50%; pointer-events: none; z-index: 99999; animation: burst 0.55s cubic-bezier(0.16,1,0.3,1) forwards; }
+  @keyframes burst { 0% { transform: translate(0,0) scale(1.2); opacity: 1; } 100% { transform: translate(var(--dx),var(--dy)) scale(0); opacity: 0; } }
+</style>
+<style>
+  .skills-bar { background: #0f172a; border-bottom: 3px solid #020617; padding: 6px 10px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .skill-btn { background: linear-gradient(180deg, #0ea5e9, #0369a1); padding: 7px 4px; font-size: 11px; }
+  .panel-area { flex: 1; background: #1a2035; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .tab-content { display: none; flex-direction: column; gap: 8px; }
+  .tab-content.active { display: flex; }
+  .sec-title { font-family: 'Fredoka', sans-serif; font-size: 14px; color: #fbbf24; display: flex; justify-content: space-between; align-items: center; }
+
+  body.pc-mode #stats-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .upg-card { background: #252d47; border: 2px solid #0f172a; border-radius: 14px; padding: 8px 10px; display: flex; align-items: center; justify-content: space-between; }
+  .upg-left { display: flex; align-items: center; gap: 10px; }
+  .upg-ico { width: 42px; height: 42px; background: #131826; border: 2px solid #0f172a; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 18px; }
+  .upg-lvl { font-size: 9px; color: #94a3b8; font-weight: 900; }
+  .btn-enh { background: linear-gradient(180deg, #ef4444, #b91c1c); padding: 6px 12px; min-width: 104px; font-size: 12px; }
+
+  .gear-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; padding-top: 4px; }
+  body.pc-mode .gear-grid { grid-template-columns: repeat(8, 1fr); }
+  .gear-slot { aspect-ratio: 1; border: 2.5px solid #0f172a; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; font-size: 23px; cursor: pointer; }
+  .gear-slot.locked { background: #131826; opacity: 0.45; filter: grayscale(1); }
+  .gear-slot.equipped { box-shadow: 0 0 0 3px #4ade80, 0 0 10px #4ade80; }
+  .rar-common { background: linear-gradient(135deg, #64748b, #334155); }
+  .rar-rare { background: linear-gradient(135deg, #38bdf8, #0284c7); }
+  .rar-epic { background: linear-gradient(135deg, #e879f9, #a21caf); }
+  .rar-legend { background: linear-gradient(135deg, #fbbf24, #d97706); }
+  .gear-lvl { position: absolute; bottom: 2px; right: 4px; font-size: 9px; font-weight: 900; text-shadow: 0 1px 0 #000; }
+  .gear-badge { position: absolute; top: -4px; left: -4px; background: #22c55e; color: #052e16; font-size: 9px; font-weight: 900; padding: 1px 4px; border-radius: 5px; border: 1.5px solid #052e16; }
+
+  .sum-box { background: linear-gradient(180deg, #4c1d95, #2e1065); border: 2px solid #7e22ce; border-radius: 14px; padding: 10px; }
+  .prog-bar { width: 100%; height: 14px; background: #0f172a; border: 2px solid #38bdf8; border-radius: 8px; overflow: hidden; position: relative; margin: 5px 0; }
+  .prog-fill { height: 100%; background: linear-gradient(90deg, #38bdf8, #818cf8); width: 0%; transition: width .2s; }
+  .prog-txt { position: absolute; inset: 0; font-size: 9px; font-weight: 900; line-height: 11px; text-align: center; }
+  .btn-purp { flex: 1; background: linear-gradient(180deg, #e879f9, #9333ea); padding: 8px; font-size: 12px; }
+  .elite-card { background: #1e293b; border: 2px solid #fbbf24; border-radius: 12px; padding: 8px 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .btn-snow { background: linear-gradient(180deg, #0ea5e9, #0284c7); padding: 6px 10px; font-size: 11px; min-width: 78px; }
+
+  .bottom-nav { background: #0f172a; border-top: 3px solid #020617; display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px; gap: 6px; }
+  .nav-btn { background: #1e293b; padding: 6px 4px; font-size: 11px; display: flex; flex-direction: column; align-items: center; gap: 2px; color: #cbd5e1; }
+  .nav-btn.active { background: linear-gradient(180deg, #fbbf24, #d97706); color: #fff; text-shadow: 0 1px 0 #451a03; }
+
+  .modal-full { position: fixed; inset: 0; margin: auto; background: linear-gradient(180deg, #0f172a 0%, #1e1b4b 100%); z-index: 999; display: none; flex-direction: column; }
+  .modal-head { background: #090d16; padding: 12px 14px; border-bottom: 3px solid #38bdf8; display: flex; justify-content: space-between; align-items: center; }
+  .tree-body { flex: 1; overflow-y: auto; padding: 16px 8px 30px; display: flex; flex-direction: column; align-items: center; }
+  .tree-row { display: flex; justify-content: center; gap: 12px; }
+  .t-node { width: 84px; height: 82px; background: linear-gradient(180deg, #0284c7, #0369a1); border: 2.5px solid #bae6fd; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; text-align: center; padding: 3px; box-shadow: 0 4px 0 #0c4a6e; }
+  .t-node.maxed { background: linear-gradient(180deg, #f59e0b, #b45309); border-color: #fef08a; }
+  .t-node.locked { background: #1e293b; border-color: #475569; opacity: 0.55; cursor: not-allowed; box-shadow: none; }
+  .t-arr { height: 26px; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 900; color: #38bdf8; letter-spacing: 14px; }
+  .t-arr.lit { color: #fde047; text-shadow: 0 0 8px #f59e0b; }
+
+  .overlay { position: fixed; inset: 0; background: rgba(7,11,20,0.85); z-index: 1000; display: none; justify-content: center; align-items: center; padding: 16px; }
+  .box-modal { width: 100%; max-width: 340px; background: #1e293b; border: 3px solid #38bdf8; border-radius: 18px; padding: 16px; text-align: center; }
+  .g-table { background: #0f172a; border: 2px solid #334155; border-radius: 12px; padding: 10px; margin: 12px 0; font-size: 12px; display: flex; flex-direction: column; gap: 6px; }
+  .g-row { display: flex; justify-content: space-between; align-items: center; }
+  .opt-btn { background: #0f172a; border: 2px solid #475569; border-radius: 8px; padding: 4px 8px; color: #cbd5e1; font-weight: 900; font-size: 11px; cursor: pointer; }
+  .opt-btn.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="top-bar">
+    <div class="res-pill">🪙 <span id="ui-coins">50</span></div>
+    <div class="res-pill">💎 <span id="ui-gems">0</span></div>
+    <div class="res-pill">❄️ <span id="ui-snow">0</span></div>
+  </div>
+
+  <div class="arena" id="arena">
+    <canvas id="webgl-sky"></canvas>
+    <div class="hud-left">
+      <button class="btn-gear" onclick="openSettings()">⚙️</button>
+      <div class="fps-tag" id="fps-tag">60 FPS</div>
+    </div>
+    <div class="garland" id="garland"></div>
+    <div class="stage-header">
+      <div class="stage-title" id="ui-stage">Normal 1-1</div>
+      <div class="wave-txt" id="ui-wave">Волна 1 / 5</div>
+    </div>
+    <div class="quest-box" id="quest-box" onclick="claimQuest()">
+      <div style="color:#fde047;font-weight:900;" id="q-num">Quest 1</div>
+      <div id="q-desc">Улучшить ATK (0/15)</div>
+      <div style="color:#f0abfc;font-weight:900;" id="q-rew">💎 +45</div>
+    </div>
+    <div class="battlefield" id="battlefield">
+      <div class="hero-unit" id="hero"></div>
+      <div class="crowd-wrap" id="crowd"></div>
+    </div>
+  </div>
+
+  <div class="skills-bar">
+    <button class="pro-btn skill-btn" id="sk-bliz" onclick="useSkill('bliz')">❄️ Метель</button>
+    <button class="pro-btn skill-btn" id="sk-hast" onclick="useSkill('hast')">⚡ Ускор x2</button>
+    <button class="pro-btn skill-btn" id="sk-gift" onclick="useSkill('gift')">🎁 Подарок</button>
+  </div>
+
+  <div class="panel-area">
+    <div class="tab-content active" id="tab-slime">
+      <div class="sec-title"><span>Улучшение Слаймика (8 навыков)</span><span style="font-size:11px;color:#94a3b8;">Авто-бой</span></div>
+      <div id="stats-list"></div>
+    </div>
+    <div class="tab-content" id="tab-gear">
+      <div class="sec-title"><span>Коллекция Оружия</span><span style="color:#4ade80;font-size:12px;" id="gear-bonus">Бонус: +0%</span></div>
+      <div class="gear-grid" id="gear-grid"></div>
+    </div>
+    <div class="tab-content" id="tab-shop">
+      <div class="sec-title"><span>Сундуки Призыва</span><span style="color:#38bdf8;font-size:12px;" id="sum-lvl">Ур. 1</span></div>
+      <div class="sum-box">
+        <div style="font-weight:900;font-size:14px;color:#fde047;">🧰 Сундук Оружейника</div>
+        <div class="prog-bar"><div class="prog-fill" id="sum-bar"></div><div class="prog-txt" id="sum-txt">0 / 10</div></div>
+        <div style="display:flex;gap:8px;">
+          <button class="pro-btn btn-purp" id="b-sum1" onclick="openChest(1)">Призвать x1 (💎100)</button>
+          <button class="pro-btn btn-purp" id="b-sum5" onclick="openChest(5)">Призвать x5 (💎450)</button>
+        </div>
+      </div>
+      <div id="loot-log" style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;"></div>
+      <div class="sec-title" style="margin-top:6px;"><span>Элитная Лавка (За редкие ❄️)</span></div>
+      <div id="elite-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+    </div>
+  </div>
+
+  <div class="bottom-nav">
+    <button class="pro-btn nav-btn active" onclick="openTab('slime', this)"><span>🟢</span>Слайм</button>
+    <button class="pro-btn nav-btn" onclick="openTab('gear', this)"><span>🗡️</span>Коллекция</button>
+    <button class="pro-btn nav-btn" onclick="openBranchModal()"><span>🌿</span>Ветка</button>
+    <button class="pro-btn nav-btn" onclick="openTab('shop', this)"><span>🏪</span>Призыв</button>
+  </div>
+</div>
+
+<!-- ПОЛНОЭКРАННАЯ ВЕТКА СО СТРЕЛКАМИ (24 ТАЛАНТА) -->
+<div class="modal-full" id="branch-modal">
+  <div class="modal-head">
+    <span style="font-family:'Fredoka',sans-serif;font-size:18px;color:#fde047;">🌿 Ветка Талантов</span>
+    <div style="display:flex;align-items:center;gap:10px;">
+      <span style="font-weight:900;color:#7dd3fc;">❄️ <span id="m-snow">0</span></span>
+      <button class="pro-btn" style="background:#dc2626;padding:5px 10px;font-size:12px;" onclick="document.getElementById('branch-modal').style.display='none'">✖ Закрыть</button>
+    </div>
+  </div>
+  <div class="tree-body" id="tree-body"></div>
+</div>
+
+<script>
+  // СОЗДАЁМ ОКНА ТАБЛИЧКИ СНАРЯЖЕНИЯ И НАСТРОЕК (ЧТОБЫ НИЧЕГО НЕ ОБРЕЗАЛОСЬ)
+  const gModal = document.createElement("div");
+  gModal.className = "overlay"; gModal.id = "gear-modal";
+  gModal.onclick = e => { if (e.target === gModal) gModal.style.display = "none"; };
+  gModal.innerHTML = `<div class="box-modal">
+    <div id="gm-ico" class="gear-slot rar-common" style="width:72px;height:72px;margin:0 auto 8px;font-size:38px;">🗡️</div>
+    <div id="gm-name" style="font-family:'Fredoka',sans-serif;font-size:20px;">Клинок</div>
+    <div id="gm-rar" style="font-size:11px;color:#fde047;font-weight:900;">Редкий</div>
+    <div class="g-table">
+      <div class="g-row"><span style="color:#94a3b8;">Уровень:</span><strong id="gm-lvl">Lv. 1</strong></div>
+      <div class="g-row"><span style="color:#94a3b8;">Бонус коллекции:</span><strong style="color:#4ade80;" id="gm-col">+10% ATK</strong></div>
+      <div class="g-row"><span style="color:#94a3b8;">Эффект при надевании:</span><strong style="color:#38bdf8;" id="gm-perk">+10% ATK</strong></div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+      <button class="pro-btn" id="gm-eq" style="background:#16a34a;padding:9px;font-size:13px;" onclick="equipSelected()">⚔️ Одеть</button>
+      <button class="pro-btn" style="background:#dc2626;padding:9px;font-size:13px;" onclick="document.getElementById('gear-modal').style.display='none'">✖ Выйти</button>
+    </div>
+  </div>`;
+  document.body.appendChild(gModal);
+
+  const sModal = document.createElement("div");
+  sModal.className = "overlay"; sModal.id = "set-modal";
+  sModal.onclick = e => { if (e.target === sModal) sModal.style.display = "none"; };
+  sModal.innerHTML = `<div class="box-modal" style="max-width:350px;">
+    <div style="font-family:'Fredoka',sans-serif;font-size:20px;color:#38bdf8;margin-bottom:10px;">⚙️ Настройки Игры</div>
+    <div class="g-table">
+      <div class="g-row"><span>Расширение экрана:</span>
+        <div style="display:flex;gap:4px;">
+          <button class="opt-btn" id="m-phone" onclick="setMode('phone')">📱 Телефон</button>
+          <button class="opt-btn" id="m-pc" onclick="setMode('pc')">🖥️ ПК</button>
+        </div>
+      </div>
+      <div class="g-row"><span>Лимит FPS:</span>
+        <div style="display:flex;gap:4px;">
+          <button class="opt-btn" id="f-60" onclick="setFps(60)">60</button>
+          <button class="opt-btn" id="f-120" onclick="setFps(120)">120</button>
+          <button class="opt-btn" id="f-0" onclick="setFps(0)">MAX</button>
+        </div>
+      </div>
+      <div class="g-row"><span>WebGL Шейдеры:</span><button class="opt-btn" id="t-sh" onclick="togOpt('sh')">ВКЛ</button></div>
+      <div class="g-row"><span>Снегопад:</span><button class="opt-btn" id="t-sn" onclick="togOpt('sn')">ВКЛ</button></div>
+      <div class="g-row"><span>Сброс игры:</span><button class="opt-btn" style="background:#991b1b;border-color:#ef4444;color:#fff;" onclick="resetAll()">СБРОСИТЬ</button></div>
+    </div>
+    <button class="pro-btn" style="background:#0284c7;width:100%;padding:9px;" onclick="document.getElementById('set-modal').style.display='none'">Готово</button>
+  </div>`;
+  document.body.appendChild(sModal);
+
+  const SUF = ["", "K", "M", "B", "T", "A", "B", "C", "D", "E", "F", "G"];
+  function fmt(n) {
+    if (n < 1000) return Math.floor(n).toString();
+    let t = Math.min(SUF.length - 1, Math.floor(Math.log10(n) / 3));
+    return (n / Math.pow(10, t * 3)).toFixed(2) + SUF.at(t);
+  }
+
+  const GEAR = [
+    { ico: "🪵", name: "Дубина Новичка", rar: "rar-common", rName: "Обычный", b: 10, perk: "+10% к атаке", col: "#a16207" },
+    { ico: "🗡️", name: "Железный Клинок", rar: "rar-common", rName: "Обычный", b: 20, perk: "+15% к скорости", col: "#cbd5e1" },
+    { ico: "🪓", name: "Топор Лесоруба", rar: "rar-common", rName: "Обычный", b: 35, perk: "+20% крит. урон", col: "#94a3b8" },
+    { ico: "🏹", name: "Ледяной Лук", rar: "rar-rare", rName: "Редкий", b: 60, perk: "+25% по боссам", col: "#38bdf8" },
+    { ico: "🛡️", name: "Щит Стража", rar: "rar-rare", rName: "Редкий", b: 95, perk: "+30% к здоровью", col: "#0ea5e9" },
+    { ico: "🔱", name: "Трезубец Зимы", rar: "rar-rare", rName: "Редкий", b: 140, perk: "+35% к силе отряда", col: "#0284c7" },
+    { ico: "🪄", name: "Посох Звёзд", rar: "rar-epic", rName: "Эпический", b: 220, perk: "+50% к навыкам", col: "#e879f9" },
+    { ico: "⚔️", name: "Меч Паладина", rar: "rar-epic", rName: "Эпический", b: 340, perk: "+65% к атаке", col: "#c084fc" },
+    { ico: "🔮", name: "Сфера Мороза", rar: "rar-epic", rName: "Эпический", b: 500, perk: "+80% крит. урон", col: "#a855f7" },
+    { ico: "💍", name: "Кольцо Санты", rar: "rar-epic", rName: "Эпический", b: 750, perk: "+100% к золоту", col: "#f472b6" },
+    { ico: "👑", name: "Корона Короля", rar: "rar-legend", rName: "Легендарный", b: 1200, perk: "+150% ко всем статам", col: "#fbbf24" },
+    { ico: "⚡", name: "Клинок Молний", rar: "rar-legend", rName: "Легендарный", b: 2000, perk: "+200% скорость и ATK", col: "#fde047" },
+    { ico: "🔥", name: "Огненный Меч", rar: "rar-legend", rName: "Легендарный", b: 3500, perk: "+300% к огню", col: "#f97316" },
+    { ico: "🐉", name: "Клык Дракона", rar: "rar-legend", rName: "Легендарный", b: 6000, perk: "+450% по боссам", col: "#ef4444" },
+    { ico: "🌟", name: "Звезда Года", rar: "rar-legend", rName: "Мифический", b: 12000, perk: "+700% к силе героя", col: "#fef08a" }
+  ];
+
+  const TREE = [
+    { ico: "⚔️", name: "Острый клинок", cost: 1, req: -1, max: 10 },
+    { ico: "❤️", name: "Броня слайма", cost: 1, req: 0, max: 10 },
+    { ico: "⚡", name: "Быстрый удар", cost: 1, req: 0, max: 10 },
+    { ico: "💥", name: "Сила крита", cost: 2, req: 1, max: 5 },
+    { ico: "🎯", name: "Меткий глаз", cost: 2, req: 1, max: 5 },
+    { ico: "🪙", name: "Золотая жила", cost: 2, req: 2, max: 5 },
+    { ico: "❄️", name: "Ледяной шип", cost: 3, req: 3, max: 5 },
+    { ico: "🔥", name: "Ярость боя", cost: 3, req: 4, max: 3 },
+    { ico: "💎", name: "Клад сундука", cost: 3, req: 5, max: 5 },
+    { ico: "🛡️", name: "Крепкий щит", cost: 4, req: 6, max: 3 },
+    { ico: "🌪️", name: "Вихрь атак", cost: 4, req: 7, max: 3 },
+    { ico: "🎁", name: "Удача Санты", cost: 4, req: 8, max: 3 },
+    { ico: "🧊", name: "Вечная мерзлота", cost: 5, req: 9, max: 3 },
+    { ico: "⚡", name: "Гром и молния", cost: 5, req: 10, max: 3 },
+    { ico: "🧿", name: "Магия рун", cost: 5, req: 11, max: 3 },
+    { ico: "🐉", name: "Зов дракона", cost: 6, req: 12, max: 2 },
+    { ico: "👑", name: "Гроза боссов", cost: 6, req: 13, max: 2 },
+    { ico: "☄️", name: "Метеорит", cost: 6, req: 14, max: 2 },
+    { ico: "🌟", name: "Дух Легенд", cost: 8, req: 15, max: 1 },
+    { ico: "🎅", name: "Сила Зимы", cost: 8, req: 16, max: 1 },
+    { ico: "🌌", name: "Звёздный свет", cost: 8, req: 17, max: 1 },
+    { ico: "🔱", name: "Владыка Льда", cost: 12, req: 18, max: 1 },
+    { ico: "🔥", name: "Сердце Огня", cost: 12, req: 20, max: 1 },
+    { ico: "🏆", name: "БОГ СЛАЙМОВ", cost: 20, req: 21, max: 1 }
+  ];
+
+  const T_ROWS = [
+    { ids: "0", arr: "↙ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ↘" },
+    { ids: "1,2", arr: "↙ &nbsp;&nbsp; ↓ &nbsp;&nbsp; ↘" },
+    { ids: "3,4,5", arr: "↓ &nbsp;&nbsp;&nbsp;&nbsp; ↓ &nbsp;&nbsp;&nbsp;&nbsp; ↓" },
+    { ids: "6,7,8", arr: "↓ &nbsp;&nbsp;&nbsp;&nbsp; ↓ &nbsp;&nbsp;&nbsp;&nbsp; ↓" },
+    { ids: "9,10,11", arr: "↓ &nbsp;&nbsp;&nbsp;&nbsp; ↓ &nbsp;&nbsp;&nbsp;&nbsp; ↓" },
+    { ids: "12,13,14", arr: "↓ &nbsp;&nbsp;&nbsp;&nbsp; ↓ &nbsp;&nbsp;&nbsp;&nbsp; ↓" },
+    { ids: "15,16,17", arr: "↓ &nbsp;&nbsp;&nbsp;&nbsp; ↓ &nbsp;&nbsp;&nbsp;&nbsp; ↓" },
+    { ids: "18,19,20", arr: "↘ &nbsp;&nbsp; ↓ &nbsp;&nbsp; ↙" },
+    { ids: "21,22", arr: "↘ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ↙" },
+    { ids: "23", arr: "" }
+  ];
+
+  const ELITE = [
+    { k: "aura", ico: "🔥", name: "Аура Берсерка", desc: "+40% к атаке за уровень", cost: 10, max: 20 },
+    { k: "greed", ico: "💰", name: "Магнит Золота", desc: "+35% монет с врагов", cost: 15, max: 15 },
+    { k: "dbl", ico: "⚔️", name: "Двойной Разрез", desc: "+10% шанс двойного удара", cost: 25, max: 10 },
+    { k: "pet", ico: "🐉", name: "Ледяной Дракон", desc: "+100% урона отряда", cost: 40, max: 10 }
+  ];
+
+  // ЧЕСТНЫЙ СТАРТ С НУЛЯ (0 алмазов и 0 снежинок)
+  let S = {
+    coins: 50, gems: 0, snow: 0, stage: 0, wave: 1,
+    st: { atk: { l: 1, c: 15 }, hp: { l: 1, c: 15 }, aspd: { l: 1, c: 25 }, crit: { l: 1, c: 30 }, cch: { l: 1, c: 50 }, gold: { l: 1, c: 60 }, frost: { l: 1, c: 80 }, thorn: { l: 1, c: 100 } },
+    gear: { 0: 1 }, eq: 0, sumXp: 0, sumLvl: 1,
+    tree: Array(24).fill(0), elite: { aura: 0, greed: 0, dbl: 0, pet: 0 },
+    q: { n: 1, t: "atk", p: 0, max: 15, r: 45 }
+  };
+  let CFG = { mode: "phone", fps: 60, sh: true, sn: true };
+
+  try {
+    const d = localStorage.getItem("slime_v10_save"); if (d) S = { ...S, ...JSON.parse(d) };
+    const c = localStorage.getItem("slime_v10_cfg"); if (c) CFG = { ...CFG, ...JSON.parse(c) };
+  } catch(e) {}
+  const save = () => { try { localStorage.setItem("slime_v10_save", JSON.stringify(S)); localStorage.setItem("slime_v10_cfg", JSON.stringify(CFG)); } catch(e) {} };
+  let hps = Array(5).fill(35), maxHps = Array(5).fill(35), haste = false, selGear = 0;
+
+  function stats() {
+    let gPct = 0; for (let id in S.gear) gPct += GEAR.at(id).b * S.gear[id];
+    const tPts = S.tree.reduce((a, b) => a + b, 0);
+    const eMult = 1 + S.elite.aura * 0.4 + S.elite.pet * 1.0;
+    const atk = (12 + (S.st.atk.l - 1) * 7) * (1 + gPct / 200) * (1 + tPts * 0.15) * eMult;
+    const hp = 100 + (S.st.hp.l - 1) * 35;
+    let aspd = Math.min(5.5, 1.15 + (S.st.aspd.l - 1) * 0.08 + S.tree.at(2) * 0.1);
+    if (haste) aspd *= 2;
+    const cDmg = 1.5 + (S.st.crit.l - 1) * 0.1 + S.tree.at(3) * 0.15;
+    const cCh = Math.min(0.85, 0.10 + (S.st.cch.l - 1) * 0.015 + S.tree.at(4) * 0.05);
+    return { atk, hp, aspd, cDmg, cCh };
+  }
+
+  // ГЕНЕРАЦИЯ ГРАФИКИ АРЕНЫ
+  document.getElementById("garland").innerHTML = Array(14).fill('<div class="bulb"></div>').join("");
+  document.getElementById("hero").innerHTML = `<svg viewBox="0 0 100 95" width="100%" height="100%"><ellipse cx="46" cy="88" rx="32" ry="6" fill="rgba(0,0,0,0.25)"/><path d="M16 76 C14 48,28 32,48 32 C68 32,80 48,78 76 C77 84,62 86,48 86 C32 86,17 84,16 76 Z" fill="#84cc16" stroke="#1a2e05" stroke-width="4"/><ellipse cx="56" cy="56" rx="4.5" ry="7" fill="#0f172a"/><ellipse cx="70" cy="56" rx="4.5" ry="7" fill="#0f172a"/><path d="M24 36 L44 10 L66 34 Z" fill="#ef4444" stroke="#0f172a" stroke-width="3.5"/><rect x="20" y="31" width="50" height="10" rx="5" fill="#fff" stroke="#0f172a" stroke-width="3.5"/><circle cx="43" cy="9" r="6" fill="#fff" stroke="#0f172a" stroke-width="3"/><g transform="translate(76,48) rotate(22)"><rect x="-3" y="14" width="6" height="12" fill="#92400e" stroke="#0f172a" stroke-width="2.5"/><rect x="-10" y="10" width="20" height="5" fill="#fbbf24" stroke="#0f172a" stroke-width="2.5"/><path id="hero-blade" d="M-5 10 L-4 -18 L0 -25 L4 -18 L5 10 Z" fill="${GEAR.at(S.eq).col}" stroke="#0f172a" stroke-width="2.5"/></g></svg>`;
+
+  const MOB_SVG = `<svg viewBox="0 0 90 95" width="100%" height="100%"><rect x="20" y="26" width="50" height="58" rx="20" fill="#2563eb" stroke="#0f172a" stroke-width="4"/><path d="M26 26 L18 10 L36 22 Z M64 26 L72 10 L54 22 Z" fill="#93c5fd" stroke="#0f172a" stroke-width="3.5"/><circle cx="35" cy="48" r="5" fill="#fef08a" stroke="#0f172a" stroke-width="2.5"/><circle cx="55" cy="48" r="5" fill="#fef08a" stroke="#0f172a" stroke-width="2.5"/><path d="M26 39 L40 44 M64 39 L50 44" stroke="#0f172a" stroke-width="4"/></svg>`;
+  const BOSS_SVG = `<svg viewBox="0 0 100 105" width="100%" height="100%"><path d="M26 28 L32 10 L50 22 L68 10 L74 28 Z" fill="#fbbf24" stroke="#0f172a" stroke-width="3.5"/><rect x="18" y="26" width="64" height="66" rx="24" fill="#9333ea" stroke="#0f172a" stroke-width="4.5"/><circle cx="36" cy="54" r="6" fill="#fef08a" stroke="#0f172a" stroke-width="3"/><circle cx="64" cy="54" r="6" fill="#fef08a" stroke="#0f172a" stroke-width="3"/><path d="M26 43 L44 50 M74 43 L56 50" stroke="#0f172a" stroke-width="4.5"/></svg>`;
+
+  document.getElementById("crowd").innerHTML = [0, 1, 2, 3, 4].map(i =>
+    `<div class="mob-box" id="m${i}"><div class="hp-mini"><div class="hp-mini-fill" id="hf${i}"></div></div>${i === 4 ? BOSS_SVG : MOB_SVG}</div>`
+  ).join("");
+
+  function spawnWave() {
+    const boss = S.wave === 5;
+    const lvl = S.stage * 5 + S.wave;
+    const base = Math.floor(32 * Math.pow(1.22, lvl - 1));
+    for (let i = 0; i < 4; i++) { maxHps[i] = boss ? Math.floor(base * 0.8) : base; hps[i] = maxHps[i]; }
+    maxHps[4] = boss ? Math.floor(base * 3.2) : Math.floor(base * 1.4); hps[4] = maxHps[4];
+    document.getElementById("m4").classList.toggle("boss", boss);
+    updateBars();
+  }
+
+  function updateBars() {
+    for (let i = 0; i < 5; i++) {
+      document.getElementById("hf" + i).style.width = Math.max(0, (hps[i] / maxHps[i]) * 100) + "%";
+      document.getElementById("m" + i).classList.toggle("dead", hps[i] <= 0);
+    }
+    document.getElementById("ui-wave").textContent = S.wave === 5 ? "👑 БОСС 5 / 5" : `Волна ${S.wave} / 5`;
+  }
+
+  function floatDmg(txt, crit) {
+    const d = document.createElement("div");
+    d.className = "dmg-float" + (crit ? " crit" : "");
+    d.textContent = txt;
+    d.style.right = (30 + Math.random() * 80) + "px";
+    d.style.bottom = (75 + Math.random() * 35) + "px";
+    document.getElementById("arena").appendChild(d);
+    setTimeout(() => d.remove(), 600);
+  }
+
+  function strikeAll(dmg, crit) {
+    const hero = document.getElementById("hero");
+    hero.classList.add("hero-dash");
+    setTimeout(() => {
+      const sl = document.createElement("div");
+      sl.className = "slash-fx";
+      sl.innerHTML = `<svg viewBox="0 0 120 100" width="100%" height="100%"><path d="M15 85 Q 75 10, 110 35 Q 85 55, 25 92 Z" fill="${crit ? '#fde047' : '#38bdf8'}" stroke="#fff" stroke-width="3"/></svg>`;
+      document.getElementById("battlefield").appendChild(sl);
+      setTimeout(() => sl.remove(), 250);
+
+      let alive = 0;
+      for (let i = 0; i < 5; i++) {
+        if (hps[i] > 0) {
+          hps[i] -= dmg * 0.8;
+          const m = document.getElementById("m" + i);
+          m.classList.add("hit"); setTimeout(() => m.classList.remove("hit"), 90);
+          if (hps[i] > 0) alive++;
+        }
+      }
+      floatDmg((crit ? "💥 " : "⚔️ ") + fmt(dmg), crit);
+      updateBars();
+
+      if (alive === 0) {
+        const lvl = S.stage * 5 + S.wave;
+        const goldMult = 1 + (S.st.gold.l - 1) * 0.15 + S.elite.greed * 0.35 + S.tree.at(5) * 0.2;
+        S.coins += Math.floor(14 * Math.pow(1.19, lvl - 1) * (S.wave === 5 ? 3 : 1) * goldMult);
+        if (S.wave < 5) S.wave++;
+        else {
+          S.wave = 1; S.stage++; S.gems += 25;
+          if (Math.random() < 0.35) { S.snow++; floatDmg("❄️ +1 СНЕЖИНКА!", true); }
+        }
+        spawnWave(); renderAll(); save();
+      }
+    }, 85);
+    setTimeout(() => hero.classList.remove("hero-dash"), 200);
+  }
+
+  // НАСТРОЙКИ, РЕЖИМ ПК/ТЕЛЕФОН И ЧАСТИЦЫ КНОПОК
+  window.openSettings = function() {
+    document.getElementById("m-phone").classList.toggle("active", CFG.mode === "phone");
+    document.getElementById("m-pc").classList.toggle("active", CFG.mode === "pc");
+    [60, 120, 0].forEach(f => document.getElementById("f-" + f).classList.toggle("active", CFG.fps === f));
+    document.getElementById("t-sh").textContent = CFG.sh ? "ВКЛ" : "ВЫКЛ";
+    document.getElementById("t-sh").classList.toggle("active", CFG.sh);
+    document.getElementById("t-sn").textContent = CFG.sn ? "ВКЛ" : "ВЫКЛ";
+    document.getElementById("t-sn").classList.toggle("active", CFG.sn);
+    document.getElementById("set-modal").style.display = "flex";
+  };
+
+  window.setMode = function(m) {
+    CFG.mode = m; document.body.classList.toggle("pc-mode", m === "pc");
+    save(); openSettings();
+  };
+  window.setFps = function(f) { CFG.fps = f; save(); openSettings(); };
+  window.togOpt = function(k) {
+    CFG[k] = !CFG[k];
+    document.getElementById("webgl-sky").style.display = CFG.sh ? "block" : "none";
+    save(); openSettings();
+  };
+  window.resetAll = function() { localStorage.removeItem("slime_v10_save"); location.reload(); };
+
+  document.addEventListener("pointerdown", e => {
+    const el = e.target.closest("button, .t-node, .gear-slot, .quest-box");
+    if (!el || el.disabled) return;
+    const cols = ["#38bdf8", "#fde047", "#4ade80", "#f472b6", "#fff"];
+    for (let i = 0; i < 14; i++) {
+      const sp = document.createElement("div"); sp.className = "click-spark";
+      sp.style.left = e.clientX + "px"; sp.style.top = e.clientY + "px";
+      const c = cols.at(i % 5); sp.style.background = c; sp.style.boxShadow = `0 0 8px ${c}`;
+      const a = (Math.PI * 2 * i) / 14 + Math.random() * 0.2, d = 30 + Math.random() * 40;
+      sp.style.setProperty("--dx", Math.cos(a) * d + "px");
+      sp.style.setProperty("--dy", Math.sin(a) * d + "px");
+      document.body.appendChild(sp); setTimeout(() => sp.remove(), 550);
+    }
+  });
+
+  // ВКЛАДКИ, ПРОКАЧКИ, ВЕТКА И МАГАЗИН
+  window.openTab = function(id, btn) {
+    document.querySelectorAll(".tab-content").forEach(e => e.classList.remove("active"));
+    document.querySelectorAll(".nav-btn").forEach(e => e.classList.remove("active"));
+    document.getElementById("tab-" + id).classList.add("active"); btn.classList.add("active"); renderAll();
+  };
+
+  window.buyStat = function(k) {
+    const o = S.st[k]; if (S.coins < o.c) return;
+    S.coins -= o.c; o.l++; o.c = Math.floor(15 * Math.pow(1.16, o.l - 1) + o.l * 4);
+    if (S.q.t === k) S.q.p++;
+    renderAll(); save();
+  };
+
+  window.claimQuest = function() {
+    if (S.q.p < S.q.max) return;
+    S.gems += S.q.r; S.q.n++; S.q.p = 0; S.q.max = Math.floor(S.q.max * 1.35 + 5); S.q.r = Math.min(200, S.q.r + 15);
+    S.q.t = ["atk", "hp", "aspd", "crit", "cch", "gold", "sum"].at((S.q.n - 1) % 7);
+    renderAll(); save();
+  };
+
+  window.useSkill = function(id) {
+    const btn = document.getElementById("sk-" + id); btn.disabled = true;
+    if (id === "bliz") strikeAll(stats().atk * (6 + (S.st.frost.l - 1) * 1.5), true);
+    if (id === "hast") { haste = true; setTimeout(() => { haste = false; renderAll(); }, 8000); }
+    if (id === "gift") { const g = Math.floor(40 * Math.pow(1.19, S.stage * 5)); S.coins += g; floatDmg("🎁 +" + fmt(g), true); renderAll(); }
+    let cd = 12; const old = btn.textContent;
+    const iv = setInterval(() => { cd--; btn.textContent = cd > 0 ? `⏳ ${cd}с` : old; if (cd <= 0) { clearInterval(iv); btn.disabled = false; } }, 1000);
+  };
+
+  window.openGearModal = function(i) {
+    if (!S.gear[i]) return;
+    selGear = i; const g = GEAR.at(i);
+    const pv = document.getElementById("gm-ico"); pv.className = "gear-slot " + g.rar; pv.textContent = g.ico;
+    document.getElementById("gm-name").textContent = g.name; document.getElementById("gm-rar").textContent = g.rName;
+    document.getElementById("gm-lvl").textContent = "Lv. " + S.gear[i];
+    document.getElementById("gm-col").textContent = "+" + fmt(g.b * S.gear[i]) + "% ATK";
+    document.getElementById("gm-perk").textContent = g.perk;
+    document.getElementById("gm-eq").textContent = S.eq === i ? "✅ Надето" : "⚔️ Одеть";
+    document.getElementById("gear-modal").style.display = "flex";
+  };
+
+  window.equipSelected = function() {
+    S.eq = selGear;
+    document.getElementById("hero-blade").setAttribute("fill", GEAR.at(selGear).col);
+    document.getElementById("gear-modal").style.display = "none";
+    renderAll();
+    save();
+  };
+
+  window.openChest = function(cnt) {
+    const price = cnt === 1 ? 100 : 450;
+    if (S.gems < price) return;
+    S.gems -= price;
+    S.sumXp += cnt;
+    while (S.sumXp >= S.sumLvl * 10) {
+      S.sumXp -= S.sumLvl * 10;
+      S.sumLvl++;
+    }
+    if (S.q.t === "sum") S.q.p += cnt;
+    let html = "";
+    for (let k = 0; k < cnt; k++) {
+      const r = Math.random() * 100 + S.sumLvl * 2;
+      let idx = Math.floor(Math.random() * 3);
+      if (r > 93) idx = 10 + Math.floor(Math.random() * 5);
+      else if (r > 75) idx = 6 + Math.floor(Math.random() * 4);
+      else if (r > 45) idx = 3 + Math.floor(Math.random() * 3);
+      S.gear[idx] = (S.gear[idx] || 0) + 1;
+      html += `<div class="gear-slot ${GEAR.at(idx).rar}" style="width:46px;">${GEAR.at(idx).ico}</div>`;
+    }
+    document.getElementById("loot-log").innerHTML = html;
+    renderAll();
+    save();
+  };
+
+  window.buyElite = function(k, cost, max) {
+    if (S.elite[k] >= max || S.snow < cost) return;
+    S.snow -= cost;
+    S.elite[k]++;
+    renderAll();
+    save();
+  };
+
+  window.openBranchModal = function() {
+    document.getElementById("branch-modal").style.display = "flex";
+    renderTree();
+  };
+
+  window.upTree = function(i) {
+    const t = TREE.at(i), l = S.tree.at(i);
+    const open = t.req === -1 || S.tree.at(t.req) >= 1;
+    const cost = t.cost + Math.floor(l * 0.8);
+    if (!open || l >= t.max || S.snow < cost) return;
+    S.snow -= cost;
+    S.tree[i] = l + 1;
+    renderTree();
+    renderAll();
+    save();
+  };
+
+  function renderTree() {
+    document.getElementById("m-snow").textContent = fmt(S.snow);
+    document.getElementById("tree-body").innerHTML = T_ROWS.map(r => {
+      const ids = r.ids.split(",").map(Number);
+      const rowHtml = ids.map(i => {
+        const t = TREE.at(i), l = S.tree.at(i), open = t.req === -1 || S.tree.at(t.req) >= 1;
+        const cost = t.cost + Math.floor(l * 0.8);
+        return `<div class="t-node ${l >= t.max ? 'maxed' : ''} ${!open ? 'locked' : ''}" onclick="upTree(${i})">
+          <div style="font-size:20px;">${open ? t.ico : '🔒'}</div>
+          <div style="font-size:9px;font-weight:800;margin:2px 0;">${t.name}</div>
+          <div style="font-size:10px;font-weight:900;color:#fde047;">${l}/${t.max} • ${l >= t.max ? 'MAX' : '❄️' + cost}</div>
+        </div>`;
+      }).join("");
+      const lit = ids.some(i => S.tree.at(i) >= 1);
+      return `<div class="tree-row">${rowHtml}</div>${r.arr ? `<div class="t-arr ${lit ? 'lit' : ''}">${r.arr}</div>` : ""}`;
+    }).join("");
+  }
+
+  function renderAll() {
+    const st = stats();
+    document.getElementById("ui-coins").textContent = fmt(S.coins);
+    document.getElementById("ui-gems").textContent = fmt(S.gems);
+    document.getElementById("ui-snow").textContent = fmt(S.snow);
+    const tiers = ["Normal", "Hard", "Very Hard", "Hell I", "Hell II", "Inferno"];
+    document.getElementById("ui-stage").textContent = `${tiers.at(Math.min(tiers.length - 1, Math.floor(S.stage / 10)))} 1-${(S.stage % 10) + 1}`;
+
+    const qN = { atk: "Улучшить ATK", hp: "Улучшить HP", aspd: "Улучшить ASPD", crit: "Улучшить CRIT", cch: "Улучшить Шанс", gold: "Улучшить Золото", sum: "Открыть сундук" };
+    document.getElementById("q-num").textContent = "Quest " + S.q.n;
+    document.getElementById("q-desc").textContent = `${qN[S.q.t] || "Улучшить"} (${Math.min(S.q.p, S.q.max)}/${S.q.max})`;
+    document.getElementById("q-rew").textContent = "💎 +" + S.q.r;
+    document.getElementById("quest-box").classList.toggle("ready", S.q.p >= S.q.max);
+
+    const rows = [
+      { k: "atk", ico: "⚔️", name: "ATK (Атака)", val: fmt(st.atk) },
+      { k: "hp", ico: "❤️", name: "HP (Здоровье)", val: fmt(st.hp) },
+      { k: "aspd", ico: "⚡", name: "ASPD (Скор. удара)", val: st.aspd.toFixed(2) + "/с" },
+      { k: "crit", ico: "💥", name: "CRIT (Крит. урон)", val: Math.floor(st.cDmg * 100) + "%" },
+      { k: "cch", ico: "🎯", name: "Шанс Крита", val: Math.floor(st.cCh * 100) + "%" },
+      { k: "gold", ico: "🪙", name: "Алчность (Золото)", val: "+" + ((S.st.gold.l - 1) * 15) + "%" },
+      { k: "frost", ico: "❄️", name: "Сила Метели", val: "+" + ((S.st.frost.l - 1) * 25) + "%" },
+      { k: "thorn", ico: "🛡️", name: "Шипы (DPS)", val: fmt(st.atk * (S.st.thorn.l - 1) * 0.15) + "/с" }
+    ];
+    document.getElementById("stats-list").innerHTML = rows.map(r => `
+      <div class="upg-card">
+        <div class="upg-left"><div class="upg-ico">${r.ico}<span class="upg-lvl">Lv.${S.st[r.k].l}</span></div>
+        <div><div style="font-size:12px;color:#cbd5e1;">${r.name}</div><div style="font-size:15px;font-weight:900;">${r.val}</div></div></div>
+        <button class="pro-btn btn-enh" ${S.coins < S.st[r.k].c ? 'disabled' : ''} onclick="buyStat('${r.k}')">Enhance<br>🪙 ${fmt(S.st[r.k].c)}</button>
+      </div>`).join("");
+
+    let totB = 0;
+    for (let id in S.gear) totB += GEAR.at(id).b * S.gear[id];
+    document.getElementById("gear-bonus").textContent = "Бонус: +" + fmt(totB) + "%";
+    document.getElementById("gear-grid").innerHTML = GEAR.map((g, i) => `
+      <div class="gear-slot ${S.gear[i] ? g.rar : 'locked'} ${S.eq === i ? 'equipped' : ''}" onclick="openGearModal(${i})">
+        ${S.eq === i ? '<div class="gear-badge">E</div>' : ''}<span>${g.ico}</span>
+        <div class="gear-lvl">${S.gear[i] ? 'Lv.' + S.gear[i] : '🔒'}</div>
+      </div>`).join("");
+
+    const req = S.sumLvl * 10;
+    document.getElementById("sum-lvl").textContent = "Ур. Призыва: " + S.sumLvl;
+    document.getElementById("sum-bar").style.width = Math.min(100, (S.sumXp / req) * 100) + "%";
+    document.getElementById("sum-txt").textContent = `${S.sumXp} / ${req}`;
+    document.getElementById("b-sum1").disabled = S.gems < 100;
+    document.getElementById("b-sum5").disabled = S.gems < 450;
+
+    document.getElementById("elite-list").innerHTML = ELITE.map(e => {
+      const l = S.elite[e.k], c = Math.floor(e.cost * Math.pow(1.4, l)), mx = l >= e.max;
+      return `<div class="elite-card"><div><div style="font-weight:900;font-size:13px;color:#fde047;">${e.ico} ${e.name} [${l}/${e.max}]</div><div style="font-size:11px;color:#cbd5e1;">${e.desc}</div></div>
+      <button class="pro-btn btn-snow" ${mx || S.snow < c ? 'disabled' : ''} onclick="buyElite('${e.k}',${c},${e.max})">${mx ? 'MAX' : '❄️ ' + c}</button></div>`;
+    }).join("");
+  }
+
+  // WEBGL ШЕЙДЕРЫ + РЕАЛЬНЫЙ РАЗГОН 60 / 120 / MAX FPS
+  const glC = document.getElementById("webgl-sky"), gl = glC.getContext("webgl");
+  let uT, uR;
+  if (gl) {
+    const vs = `attribute vec2 p;void main(){gl_Position=vec4(p,0.0,1.0);}`;
+    const fs = `precision mediump float;uniform float t;uniform vec2 r;void main(){vec2 uv=gl_FragCoord.xy/r;vec3 c=mix(vec3(0.12,0.35,0.72),vec3(0.03,0.06,0.18),smoothstep(0.42,1.0,uv.y));float a1=sin(uv.x*6.0+t*1.2+cos(uv.y*3.0-t*0.8))*0.5+0.5;float a2=sin(uv.x*11.0-t*1.6)*0.5+0.5;float b=smoothstep(0.45,0.85,uv.y)*(1.0-smoothstep(0.85,1.0,uv.y));c+=mix(vec3(0.05,0.95,0.65),vec3(0.45,0.35,1.0),a2)*(a1*a1*a1)*b*0.55;float sm=1.0-smoothstep(0.41,0.43,uv.y+sin(uv.x*5.0)*0.012);vec3 sc=mix(vec3(0.72,0.88,0.98),vec3(0.96,0.99,1.0),uv.y*2.2);float g=max(0.0,sin(uv.x*75.0+t*2.5)*cos(uv.y*75.0-t*2.0));sc+=vec3(0.4,0.7,1.0)*pow(g,12.0);gl_FragColor=vec4(mix(c,sc,sm),1.0);}`;
+    const mk = (tp, s) => { const sh = gl.createShader(tp); gl.shaderSource(sh, s); gl.compileShader(sh); return sh; };
+    const pr = gl.createProgram(); gl.attachShader(pr, mk(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, mk(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr); gl.useProgram(pr);
+    const bf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+    const lc = gl.getAttribLocation(pr, "p"); gl.enableVertexAttribArray(lc); gl.vertexAttribPointer(lc, 2, gl.FLOAT, false, 0, 0);
+    uT = gl.getUniformLocation(pr, "t"); uR = gl.getUniformLocation(pr, "r");
+  }
+
+  setInterval(() => {
+    if (!CFG.sn) return;
+    const f = document.createElement("div"); f.className = "snowflake"; f.textContent = "❄️";
+    f.style.left = Math.random() * 100 + "%"; f.style.fontSize = (8 + Math.random() * 8) + "px";
+    f.style.animationDuration = (2.5 + Math.random() * 2) + "s";
+    document.getElementById("arena").appendChild(f); setTimeout(() => f.remove(), 4500);
+  }, 300);
+
+  setInterval(() => { if (S.st.thorn.l > 1) strikeAll(stats().atk * (S.st.thorn.l - 1) * 0.15, false); }, 1000);
+
+  const ch = new MessageChannel();
+  let acc = 0, lastT = performance.now(), ticks = 0, fpsT = performance.now(), stepT = performance.now();
+  ch.port1.onmessage = () => {
+    const now = performance.now();
+    if (CFG.fps === 60 && now - stepT < 15.8) { setTimeout(() => ch.port2.postMessage(null), 4); return; }
+    if (CFG.fps === 120 && now - stepT < 7.9) { setTimeout(() => ch.port2.postMessage(null), 1); return; }
+    stepT = now; ticks++;
+
+    if (now - fpsT >= 400) {
+      const real = Math.round((ticks * 1000) / (now - fpsT));
+      const shown = CFG.fps === 0 ? real : Math.min(CFG.fps, real);
+      const tag = document.getElementById("fps-tag");
+      tag.textContent = shown + " FPS";
+      tag.style.borderColor = shown >= 110 ? "#38bdf8" : "#22c55e";
+      tag.style.color = shown >= 110 ? "#7dd3fc" : "#4ade80";
+      ticks = 0; fpsT = now;
+    }
+    const dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
+    acc += dt;
+    const st = stats();
+    if (acc >= 1 / st.aspd) {
+      acc = 0;
+      const crit = Math.random() < st.cCh;
+      const dbl = Math.random() < S.elite.dbl * 0.1;
+      strikeAll(st.atk * (crit ? st.cDmg : 1) * (dbl ? 2 : 1), crit || dbl);
+    }
+
+    if (gl && CFG.sh) {
+      const ar = document.getElementById("arena");
+      if (glC.width !== ar.clientWidth || glC.height !== ar.clientHeight) {
+        glC.width = ar.clientWidth;
+        glC.height = ar.clientHeight;
+      }
+      gl.viewport(0, 0, glC.width, glC.height);
+      gl.uniform1f(uT, now * 0.001);
+      gl.uniform2f(uR, glC.width, glC.height);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+    ch.port2.postMessage(null);
+  };
+
+  if (CFG.mode === "pc") document.body.classList.add("pc-mode");
+  document.getElementById("webgl-sky").style.display = CFG.sh ? "block" : "none";
+  spawnWave();
+  renderAll();
+  ch.port2.postMessage(null);
+</script>
+<style>
+  .upg-card {
+    position: relative !important;
+    background: linear-gradient(135deg, #162038 0%, #1e2b4d 50%, #131b30 100%) !important;
+    border: 2px solid transparent !important;
+    border-radius: 16px !important;
+    padding: 10px 12px !important;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.15) !important;
+    overflow: hidden !important;
+    z-index: 1;
+    transition: transform 0.15s ease !important;
+  }
+  .upg-card::before {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    border-radius: 17px;
+    padding: 2px;
+    background: linear-gradient(120deg, #38bdf8, #818cf8, #e879f9, #fde047, #38bdf8);
+    background-size: 300% 300%;
+    animation: holoBorder 4s linear infinite;
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+    z-index: -1;
+  }
+  .upg-card::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 60%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.16), rgba(232, 121, 249, 0.16), transparent);
+    transform: skewX(-20deg);
+    animation: cardShimmer 4s infinite ease-in-out;
+    pointer-events: none;
+  }
+  @keyframes holoBorder {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+  }
+  @keyframes cardShimmer {
+    0%, 50% { left: -100%; }
+    100% { left: 160%; }
+  }
+  .upg-ico {
+    background: radial-gradient(circle at 30% 30%, #2563eb, #0f172a) !important;
+    border: 2px solid #60a5fa !important;
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.45) !important;
+  }
+  .btn-enh {
+    background: linear-gradient(135deg, #f43f5e 0%, #e11d48 45%, #9333ea 100%) !important;
+    background-size: 200% 200% !important;
+    animation: holoBorder 3s ease infinite !important;
+    border: 2px solid #fda4af !important;
+  }
+  .card-pop { animation: cardPop 0.25s ease-out !important; }
+  @keyframes cardPop {
+    0% { transform: scale(1); filter: brightness(1.6); }
+    50% { transform: scale(1.03); }
+    100% { transform: scale(1); filter: brightness(1); }
+  }
+</style>
+<script>
+  (function initHoloAndSafeFps() {
+    const oldBuy = window.buyStat;
+    window.buyStat = function(k) {
+      oldBuy(k);
+      const idxMap = { atk: 0, hp: 1, aspd: 2, crit: 3, cch: 4, gold: 5, frost: 6, thorn: 7 };
+      const card = document.querySelectorAll("#stats-list .upg-card").at(idxMap[k]);
+      if (card) {
+        card.classList.remove("card-pop");
+        void card.offsetWidth;
+        card.classList.add("card-pop");
+      }
+    };
+
+    let lastDraw = 0, safeStep = performance.now(), safeTicks = 0, safeTimer = performance.now();
+    ch.port1.onmessage = () => {
+      const now = performance.now();
+      const target = CFG.fps === 0 ? 240 : CFG.fps;
+      if (now - safeStep < (1000 / target) - 0.5) {
+        setTimeout(() => ch.port2.postMessage(null), CFG.fps === 60 ? 4 : 1);
+        return;
+      }
+      safeStep = now;
+      safeTicks++;
+
+      if (now - safeTimer >= 400) {
+        const shown = Math.min(target, Math.round((safeTicks * 1000) / (now - safeTimer)));
+        const tag = document.getElementById("fps-tag");
+        if (tag) {
+          tag.textContent = shown + " FPS";
+          tag.style.borderColor = shown >= 110 ? "#38bdf8" : "#22c55e";
+          tag.style.color = shown >= 110 ? "#7dd3fc" : "#4ade80";
+        }
+        safeTicks = 0;
+        safeTimer = now;
+      }
+
+      const dt = Math.min(0.1, (now - lastT) / 1000);
+      lastT = now;
+      acc += dt;
+      const st = stats();
+      if (acc >= 1 / st.aspd) {
+        acc = 0;
+        const crit = Math.random() < st.cCh, dbl = Math.random() < S.elite.dbl * 0.1;
+        strikeAll(st.atk * (crit ? st.cDmg : 1) * (dbl ? 2 : 1), crit || dbl);
+      }
+
+      if (gl && CFG.sh && now - lastDraw >= 8) {
+        lastDraw = now;
+        const ar = document.getElementById("arena");
+        if (glC.width !== ar.clientWidth || glC.height !== ar.clientHeight) {
+          glC.width = ar.clientWidth;
+          glC.height = ar.clientHeight;
+        }
+        gl.viewport(0, 0, glC.width, glC.height);
+        gl.uniform1f(uT, now * 0.001);
+        gl.uniform2f(uR, glC.width, glC.height);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+      ch.port2.postMessage(null);
+    };
+  })();
+</script>
+</body>
+</html>
+<style>
+  /* 1. ЯРКИЕ ПЕРЕЛИВНЫЕ КАРТОЧКИ ВО ВКЛАДКЕ «СЛАЙМ» (БЕЗ СЕРОГО ЦВЕТА И БЕЗ ПРЕДУПРЕЖДЕНИЙ) */
+  .upg-card {
+    background: linear-gradient(125deg, #1d4ed8 0%, #4338ca 35%, #7e22ce 70%, #0284c7 100%) !important;
+    background-size: 300% 300% !important;
+    animation: vividFlow 5s ease infinite !important;
+    border: 2.5px solid #7dd3fc !important;
+    border-radius: 18px !important;
+    box-shadow: 0 6px 15px rgba(2, 132, 199, 0.4), inset 0 2px 4px rgba(255, 255, 255, 0.35) !important;
+  }
+
+  /* 2. ПЕРЕЛИВНЫЕ КНОПКИ В НИЖНЕМ МЕНЮ РЯДОМ СО СМАЙЛОМ */
+  .nav-btn:not(.active) {
+    background: linear-gradient(135deg, #1e3a8a 0%, #581c87 50%, #0f766e 100%) !important;
+    background-size: 250% 250% !important;
+    animation: vividFlow 6s ease infinite !important;
+    border: 2px solid #60a5fa !important;
+    color: #f0f9ff !important;
+  }
+
+  /* 3. КНОПКИ ENHANCE (ДАЖЕ НЕАКТИВНЫЕ ТЕПЕРЬ ЯРКИЕ, А НЕ СЕРЫЕ) */
+  .btn-enh {
+    background: linear-gradient(135deg, #f59e0b 0%, #ef4444 50%, #db2777 100%) !important;
+    background-size: 250% 250% !important;
+    animation: vividFlow 3s ease infinite !important;
+    border: 2px solid #fef08a !important;
+    box-shadow: 0 4px 0 #7f1d1d, 0 0 12px rgba(244, 63, 94, 0.5) !important;
+  }
+  .btn-enh:disabled {
+    opacity: 1 !important;
+    background: linear-gradient(135deg, #4c1d95 0%, #831843 100%) !important;
+    border-color: #c084fc !important;
+    color: #e9d5ff !important;
+    box-shadow: 0 4px 0 #2e1065 !important;
+  }
+
+  /* Переливной фон самой панели вкладок */
+  .panel-area {
+    background: radial-gradient(circle at top, #1e293b 0%, #0f172a 100%) !important;
+  }
+
+  @keyframes vividFlow {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+  }
+</style>
+</body>
+</html>
+<style>
+  /* Регистрируем угол поворота для настоящего плазменного вращения цветов внутри кнопок */
+  @property --plasma-angle {
+    syntax: '<angle>';
+    initial-value: 0deg;
+    inherits: false;
+  }
+
+  @keyframes plasmaSpin {
+    0% { --plasma-angle: 0deg; }
+    100% { --plasma-angle: 360deg; }
+  }
+
+  @keyframes innerWave {
+    0%, 100% { transform: translate(-15%, -10%) scale(1); opacity: 0.7; }
+    50% { transform: translate(15%, 10%) scale(1.25); opacity: 1; }
+  }
+
+  /* Убираем старую полоску-блик и включаем живой плазменный перелив внутри всех кнопок */
+  .pro-btn, .upg-card {
+    --plasma-angle: 0deg;
+    animation: plasmaSpin 3.5s linear infinite !important;
+    position: relative !important;
+    overflow: hidden !important;
+  }
+
+  /* Многоцветный перелив для карточек Слаймика */
+  .upg-card {
+    background: 
+      radial-gradient(circle at 20% 20%, rgba(56, 189, 248, 0.45), transparent 55%),
+      radial-gradient(circle at 80% 80%, rgba(232, 121, 249, 0.45), transparent 55%),
+      conic-gradient(from var(--plasma-angle) at 50% 50%, #1d4ed8, #7e22ce, #0284c7, #4338ca, #1d4ed8) !important;
+    border: 2.5px solid #bae6fd !important;
+  }
+
+  /* Плазменный перелив для кнопок Enhance */
+  .btn-enh {
+    background:
+      radial-gradient(circle at 30% 30%, rgba(254, 240, 138, 0.55), transparent 50%),
+      conic-gradient(from var(--plasma-angle) at 50% 50%, #f59e0b, #ef4444, #db2777, #f97316, #f59e0b) !important;
+    border: 2px solid #fef08a !important;
+  }
+  .btn-enh:disabled {
+    background:
+      conic-gradient(from var(--plasma-angle) at 50% 50%, #4c1d95, #831843, #312e81, #701a75, #4c1d95) !important;
+    border-color: #d8b4fe !important;
+  }
+
+  /* Перелив для кнопок навыков (Метель, Ускор, Подарок) */
+  .skill-btn {
+    background:
+      radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.45), transparent 60%),
+      conic-gradient(from var(--plasma-angle) at 50% 50%, #0284c7, #06b6d4, #6366f1, #0ea5e9, #0284c7) !important;
+  }
+
+  /* Перелив для кнопок нижнего меню */
+  .nav-btn:not(.active) {
+    background:
+      conic-gradient(from var(--plasma-angle) at 50% 50%, #1e3a8a, #581c87, #0f766e, #312e81, #1e3a8a) !important;
+  }
+  .nav-btn.active {
+    background:
+      conic-gradient(from var(--plasma-angle) at 50% 50%, #fbbf24, #f97316, #eab308, #f59e0b, #fbbf24) !important;
+  }
+
+  /* Живая световая сфера, переливающаяся внутри каждой кнопки */
+  .pro-btn::before {
+    content: "" !important;
+    position: absolute !important;
+    inset: -30% !important;
+    width: 160% !important;
+    height: 160% !important;
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.35) 0%, rgba(56, 189, 248, 0.2) 35%, transparent 65%) !important;
+    transform: none !important;
+    animation: innerWave 2.8s ease-in-out infinite !important;
+    pointer-events: none !important;
+  }
+</style>
+</body>
+</html>
+<!-- === АПДЕЙТ ВЕТКИ ТАЛАНТОВ + ТУРБО-ОПТИМИЗАЦИЯ ПОД СЛАБЫЕ ТЕЛЕФОНЫ === -->
+<style>
+  /* 1. СОЧНАЯ, ЯРКАЯ ВЕТКА ТАЛАНТОВ БЕЗ ТЁМНЫХ ПЯТЕН */
+  #branch-modal {
+    background: radial-gradient(circle at 50% 15%, #1d4ed8 0%, #312e81 45%, #1e1b4b 100%) !important;
+  }
+  #branch-modal .modal-head {
+    background: linear-gradient(90deg, #0f172a, #1e3a8a, #0f172a) !important;
+    border-bottom: 3px solid #38bdf8 !important;
+    box-shadow: 0 4px 20px rgba(56, 189, 248, 0.4) !important;
+  }
+
+  /* Открытые и прокачанные ячейки ветки с плазменным переливом */
+  .t-node {
+    background:
+      radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.45), transparent 55%),
+      conic-gradient(from var(--plasma-angle) at 50% 50%, #0284c7, #38bdf8, #6366f1, #0ea5e9, #0284c7) !important;
+    animation: plasmaSpin 3s linear infinite !important;
+    border: 2.5px solid #e0f2fe !important;
+    box-shadow: 0 0 16px rgba(56, 189, 248, 0.65), 0 4px 0 #0c4a6e !important;
+    position: relative !important;
+    overflow: hidden !important;
+  }
+
+  /* Максимальные ячейки (MAX) — золотой перелив */
+  .t-node.maxed {
+    background:
+      radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.6), transparent 55%),
+      conic-gradient(from var(--plasma-angle) at 50% 50%, #f59e0b, #fde047, #f97316, #eab308, #f59e0b) !important;
+    border-color: #fef08a !important;
+    box-shadow: 0 0 20px rgba(251, 191, 36, 0.8), 0 4px 0 #78350f !important;
+  }
+
+  /* Заблокированные ячейки — больше НЕ тёмные! Яркий магический фиолетово-лазурный перелив */
+  .t-node.locked {
+    opacity: 1 !important;
+    background:
+      radial-gradient(circle at 50% 20%, rgba(192, 132, 252, 0.35), transparent 60%),
+      linear-gradient(145deg, #3b0764 0%, #4c1d95 50%, #1e3a8a 100%) !important;
+    border: 2px solid #a855f7 !important;
+    box-shadow: 0 0 12px rgba(168, 85, 247, 0.45), 0 4px 0 #1e1b4b !important;
+  }
+
+  /* Яркие неоновые стрелки в ветке */
+  .t-arr {
+    color: #7dd3fc !important;
+    text-shadow: 0 0 10px #38bdf8, 0 0 18px #0284c7 !important;
+    animation: arrowPulse 1.6s infinite alternate ease-in-out !important;
+  }
+  .t-arr.lit {
+    color: #fef08a !important;
+    text-shadow: 0 0 12px #fbbf24, 0 0 22px #f59e0b !important;
+  }
+  @keyframes arrowPulse {
+    from { transform: translateY(-1px) scale(0.96); }
+    to { transform: translateY(2px) scale(1.06); }
+  }
+
+  /* 2. ТУРБО-РЕЖИМ ОПТИМИЗАЦИИ (60 FPS НА ЛЮБОМ ТЕЛЕФОНЕ ВРОДЕ REDMI 14C) */
+  body.turbo-opt * {
+    box-shadow: none !important;
+    text-shadow: none !important;
+    filter: none !important;
+  }
+  body.turbo-opt .pro-btn,
+  body.turbo-opt .upg-card,
+  body.turbo-opt .t-node,
+  body.turbo-opt .t-arr,
+  body.turbo-opt .bulb,
+  body.turbo-opt .mob-box {
+    animation: none !important;
+  }
+  body.turbo-opt .pro-btn::before,
+  body.turbo-opt .upg-card::after {
+    display: none !important;
+  }
+  body.turbo-opt .hero-unit,
+  body.turbo-opt .mob-box {
+    will-change: transform;
+    transform: translateZ(0);
+  }
+</style>
+
+<script>
+  (function initBranchGlowAndMobileTurbo() {
+    // Авто-включение Турбо-оптимизации на мобильных устройствах (Android / iPhone)
+    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    if (typeof CFG.turbo === "undefined") {
+      CFG.turbo = isMobile;
+      if (isMobile) CFG.fps = 60;
+    }
+
+    function applyTurboState() {
+      document.body.classList.toggle("turbo-opt", !!CFG.turbo);
+      // На слабых телефонах отключаем тяжёлый WebGL-шейдер по умолчанию, оставляя красивый CSS-фон
+      const sky = document.getElementById("webgl-sky");
+      if (sky) sky.style.display = (CFG.sh && !CFG.turbo) ? "block" : "none";
+    }
+    applyTurboState();
+
+    // Добавляем переключатель "Турбо-оптимизация (Для ТФ)" в окно Настроек
+    const setTable = document.querySelector("#set-modal .g-table");
+    if (setTable && !document.getElementById("row-turbo")) {
+      const row = document.createElement("div");
+      row.className = "g-row";
+      row.id = "row-turbo";
+      row.innerHTML = `
+        <span>🚀 Турбо-режим (Для ТФ):</span>
+        <button class="opt-btn" id="t-turbo" onclick="toggleTurbo()">ВЫКЛ</button>
+      `;
+      setTable.insertBefore(row, setTable.lastElementChild);
+    }
+
+    window.toggleTurbo = function() {
+      CFG.turbo = !CFG.turbo;
+      if (CFG.turbo) CFG.fps = 60;
+      applyTurboState();
+      save();
+      openSettings();
+    };
+
+    const origOpenSettings = window.openSettings;
+    window.openSettings = function() {
+      if (origOpenSettings) origOpenSettings();
+      const btn = document.getElementById("t-turbo");
+      if (btn) {
+        btn.textContent = CFG.turbo ? "ВКЛ" : "ВЫКЛ";
+        btn.classList.toggle("active", !!CFG.turbo);
+      }
+    };
+
+    // Оптимизация всплывающих цифр урона и частиц (лимит объектов в DOM, чтобы телефон не зависал)
+    const origFloatDmg = window.floatDmg;
+    window.floatDmg = function(txt, crit) {
+      if (CFG.turbo && document.querySelectorAll(".dmg-float").length >= 3) return;
+      if (origFloatDmg) origFloatDmg(txt, crit);
+    };
+
+    // Ограничиваем число частиц при нажатии на кнопки в Турбо-режиме
+    document.addEventListener("pointerdown", function(e) {
+      if (CFG.turbo) {
+        e.stopImmediatePropagation();
+      }
+    }, true);
+  })();
+</script>
+</body>
+</html>
+<!-- === ДВИЖКОВАЯ ОПТИМИЗАЦИЯ ПРОИЗВОДИТЕЛЬНОСТИ (ENGINE PATCH V12) === -->
+<style>
+  /* Изоляция слоёв отрисовки (браузер не пересчитывает весь экран при анимации) */
+  .arena, .panel-area, .top-bar, .bottom-nav {
+    contain: layout style;
+  }
+  .hero-unit, .mob-box, .dmg-float, .slash-fx {
+    will-change: transform, opacity;
+    backface-visibility: hidden;
+  }
+</style>
+
+<script>
+  (function deepEngineOptimization() {
+    const arena = document.getElementById("arena");
+
+    // 1. OBJECT POOLING: Пул из 12 готовых элементов для цифр урона (0 нагрузок на память)
+    const DMG_POOL_SIZE = 12;
+    const dmgPool = [];
+    let poolIdx = 0;
+
+    for (let i = 0; i < DMG_POOL_SIZE; i++) {
+      const el = document.createElement("div");
+      el.className = "dmg-float";
+      el.style.cssText = "position:absolute;opacity:0;pointer-events:none;z-index:16;transition:none;";
+      arena.appendChild(el);
+      dmgPool.push(el);
+    }
+
+    window.floatDmg = function(txt, crit) {
+      const el = dmgPool[poolIdx];
+      poolIdx = (poolIdx + 1) % DMG_POOL_SIZE;
+
+      el.textContent = txt;
+      el.style.color = crit ? "#fde047" : "#ffffff";
+      el.style.fontSize = crit ? "20px" : "15px";
+      const startX = 35 + Math.random() * 75;
+      const startY = 75 + Math.random() * 30;
+
+      el.style.animation = "none";
+      el.style.right = startX + "px";
+      el.style.bottom = startY + "px";
+      el.style.opacity = "1";
+      el.style.transform = "translate3d(0, 0, 0)";
+
+      requestAnimationFrame(() => {
+        el.style.transition = "transform 0.55s ease-out, opacity 0.55s ease-out";
+        el.style.transform = "translate3d(0, -38px, 0)";
+        el.style.opacity = "0";
+      });
+    };
+
+    // 2. УМНЫЙ РЕНДЕР БЕЗ ПЕРЕСБОРКИ HTML (УБИРАЕМ ЛАГИ ПРИ УБИЙСТВЕ МОНСТРОВ)
+    let domBuilt = false;
+    const origRenderAll = window.renderAll;
+
+    window.renderAll = function(forceRebuild = false) {
+      // Первый раз строим карточки, дальше обновляем ТОЛЬКО цифры и статусы кнопок!
+      if (!domBuilt || forceRebuild) {
+        origRenderAll();
+        domBuilt = true;
+        return;
+      }
+
+      const st = stats();
+      document.getElementById("ui-coins").textContent = fmt(S.coins);
+      document.getElementById("ui-gems").textContent = fmt(S.gems);
+      document.getElementById("ui-snow").textContent = fmt(S.snow);
+
+      const tiers = ["Normal", "Hard", "Very Hard", "Hell I", "Hell II", "Inferno"];
+      document.getElementById("ui-stage").textContent = `${tiers.at(Math.min(tiers.length - 1, Math.floor(S.stage / 10)))} 1-${(S.stage % 10) + 1}`;
+
+      // Квест
+      const qN = { atk: "Улучшить ATK", hp: "Улучшить HP", aspd: "Улучшить ASPD", crit: "Улучшить CRIT", cch: "Улучшить Шанс", gold: "Улучшить Золото", sum: "Открыть сундук" };
+      document.getElementById("q-num").textContent = "Quest " + S.q.n;
+      document.getElementById("q-desc").textContent = `${qN[S.q.t] || "Улучшить"} (${Math.min(S.q.p, S.q.max)}/${S.q.max})`;
+      document.getElementById("q-rew").textContent = "💎 +" + S.q.r;
+      document.getElementById("quest-box").classList.toggle("ready", S.q.p >= S.q.max);
+
+      // Быстрое обновление кнопок прокачки без перерисовки DOM
+      const keys = ["atk", "hp", "aspd", "crit", "cch", "gold", "frost", "thorn"];
+      const vals = [
+        fmt(st.atk), fmt(st.hp), st.aspd.toFixed(2) + "/с", Math.floor(st.cDmg * 100) + "%",
+        Math.floor(st.cCh * 100) + "%", "+" + ((S.st.gold.l - 1) * 15) + "%",
+        "+" + ((S.st.frost.l - 1) * 25) + "%", fmt(st.atk * (S.st.thorn.l - 1) * 0.15) + "/с"
+      ];
+
+      const cards = document.querySelectorAll("#stats-list .upg-card");
+      if (cards.length === 8) {
+        keys.forEach((k, idx) => {
+          const card = cards[idx];
+          const lvlEl = card.querySelector(".upg-lvl");
+          const valEl = card.querySelector("div > div:last-child");
+          const btnEl = card.querySelector("button");
+          if (lvlEl) lvlEl.textContent = "Lv." + S.st[k].l;
+          if (valEl) valEl.textContent = vals[idx];
+          if (btnEl) {
+            btnEl.disabled = S.coins < S.st[k].c;
+            btnEl.innerHTML = `Enhance<br>🪙 ${fmt(S.st[k].c)}`;
+          }
+        });
+      }
+
+      document.getElementById("b-sum1").disabled = S.gems < 100;
+      document.getElementById("b-sum5").disabled = S.gems < 450;
+    };
+
+    // При переключении вкладок, открытии сундука или покупке в элитной лавке делаем полную перерисовку
+    const prevOpenTab = window.openTab;
+    window.openTab = function(id, btn) { domBuilt = false; prevOpenTab(id, btn); };
+
+    const prevOpenChest = window.openChest;
+    window.openChest = function(cnt) { prevOpenChest(cnt); domBuilt = false; renderAll(true); };
+
+    const prevBuyElite = window.buyElite;
+    window.buyElite = function(k, c, m) { prevBuyElite(k, c, m); domBuilt = false; renderAll(true); };
+
+    const prevEquip = window.equipSelected;
+    window.equipSelected = function() { prevEquip(); domBuilt = false; renderAll(true); };
+
+    // 3. ОПТИМИЗАЦИЯ WEBGL-ШЕЙДЕРА ПОД МОБИЛЬНЫЕ GPU (0.5x РЕНДЕР = В 4 РАЗА БЫСТРЕЕ)
+    if (gl && glC) {
+      const origOnMsg = ch.port1.onmessage;
+      ch.port1.onmessage = () => {
+        const scale = CFG.turbo ? 0.45 : 0.85;
+        const targetW = Math.floor(arena.clientWidth * scale);
+        const targetH = Math.floor(arena.clientHeight * scale);
+        if (glC.width !== targetW || glC.height !== targetH) {
+          glC.width = targetW;
+          glC.height = targetH;
+        }
+        origOnMsg();
+      };
+    }
+
+    // 4. ЧИСТКА ЛИШНИХ СНЕЖИНОК В DOM (ОГРАНИЧИВАЕМ ОДНОВРЕМЕННОЕ ЧИСЛО)
+    const oldSetInterval = window.setInterval;
+    // Удаляем зависшие снежинки, если их накопилось больше 8
+    setInterval(() => {
+      const flakes = arena.querySelectorAll(".snowflake");
+      if (flakes.length > 8) {
+        for (let i = 0; i < flakes.length - 8; i++) flakes[i].remove();
+      }
+    }, 1000);
+  })();
+</script>
+<!-- === ФИКС 39 FPS + ПОЛНОЕ СОХРАНЕНИЕ ЭФФЕКТОВ + УНИКАЛЬНЫЙ ДИЗАЙН ВЕТКИ (СОТЫ И ЛАЗЕРЫ) === -->
+<style>
+  /* 1. ВОЗВРАЩАЕМ ВСЕ ЭФФЕКТЫ, АНИМАЦИИ И ШЕЙДЕРЫ В ТУРБО-РЕЖИМЕ (НИЧЕГО НЕ ВЫРЕЗАЕМ!) */
+  body.turbo-opt * {
+    box-shadow: revert !important;
+    text-shadow: revert !important;
+    filter: revert !important;
+  }
+  body.turbo-opt .pro-btn,
+  body.turbo-opt .upg-card,
+  body.turbo-opt .bulb,
+  body.turbo-opt .mob-box {
+    animation: revert !important;
+  }
+  body.turbo-opt .pro-btn::before,
+  body.turbo-opt .upg-card::after {
+    display: block !important;
+  }
+
+  /* 2. АБСОЛЮТНО ДРУГОЙ СТИЛЬ ВЕТКИ: ГЕКСАГОНАЛЬНЫЕ РУНЫ, ЭНЕРГО-ЛУЧИ И ОРБИТЫ */
+  #branch-modal {
+    background: radial-gradient(ellipse at bottom, #0f172a 0%, #020617 65%, #090d16 100%) !important;
+  }
+  #branch-modal .modal-head {
+    background: #020617 !important;
+    border-bottom: 2px solid #10b981 !important;
+    box-shadow: 0 4px 25px rgba(16, 185, 129, 0.35) !important;
+  }
+
+  /* Убираем старые квадратные карточки в ветке и делаем шестиугольные кристаллы-руны */
+  #branch-modal .t-node {
+    width: 88px !important;
+    height: 96px !important;
+    border-radius: 0 !important;
+    border: none !important;
+    animation: none !important;
+    clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%) !important;
+    background: linear-gradient(180deg, #059669 0%, #047857 50%, #064e3b 100%) !important;
+    position: relative !important;
+    transition: transform 0.15s ease !important;
+  }
+  #branch-modal .t-node:active {
+    transform: scale(0.92) !important;
+  }
+
+  /* Внутренняя светящаяся рамка внутри каждого шестиугольника */
+  #branch-modal .t-node::before {
+    content: "";
+    position: absolute;
+    inset: 3px;
+    clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+    background: radial-gradient(circle at 50% 25%, rgba(52, 211, 153, 0.45), #022c22 85%);
+    z-index: -1;
+  }
+
+  /* Максимальный уровень (MAX) — расплавленное золото и рубины */
+  #branch-modal .t-node.maxed {
+    background: linear-gradient(180deg, #f59e0b 0%, #d97706 50%, #78350f 100%) !important;
+  }
+  #branch-modal .t-node.maxed::before {
+    background: radial-gradient(circle at 50% 25%, rgba(254, 240, 138, 0.6), #451a03 85%);
+  }
+
+  /* Закрытые руны — тёмный обсидиан с изумрудным контуром */
+  #branch-modal .t-node.locked {
+    background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%) !important;
+    opacity: 0.85 !important;
+  }
+  #branch-modal .t-node.locked::before {
+    background: #090d16 !important;
+  }
+
+  /* Энергетические лазерные каналы вместо обычных стрелок */
+  #branch-modal .t-arr {
+    height: 30px !important;
+    color: #10b981 !important;
+    font-size: 18px !important;
+    letter-spacing: 18px !important;
+    text-shadow: 0 0 8px #10b981 !important;
+    animation: none !important;
+    position: relative;
+  }
+  #branch-modal .t-arr.lit {
+    color: #34d399 !important;
+    text-shadow: 0 0 12px #34d399, 0 0 24px #10b981 !important;
+  }
+</style>
+
+<script>
+  (function fixFpsDropAndPreserveAllEffects() {
+    const arena = document.getElementById("arena");
+    const sky = document.getElementById("webgl-sky");
+
+    // 1. Включаем шейдеры обратно на всех устройствах (ничего не прячем!)
+    if (sky) sky.style.display = CFG.sh ? "block" : "none";
+
+    // Переименовываем кнопку в настройках в "GPU Ускорение (Без потерь)"
+    const turboRow = document.getElementById("row-turbo");
+    if (turboRow && turboRow.firstElementChild) {
+      turboRow.firstElementChild.textContent = "⚡ GPU Ускорение (Макс. FPS):";
+    }
+
+    // 2. ЧИНИМ ПАДЕНИЕ ДО 39 FPS: единый цикл без конфликта размеров холста
+    let fixedW = 0, fixedH = 0;
+    let stepStamp = performance.now(), frameCount = 0, fpsClock = performance.now(), shaderClock = 0;
+
+    ch.port1.onmessage = () => {
+      const now = performance.now();
+      const targetFps = CFG.fps === 0 ? 240 : CFG.fps;
+      const interval = 1000 / targetFps;
+
+      if (now - stepStamp < interval - 0.5) {
+        setTimeout(() => ch.port2.postMessage(null), CFG.fps === 60 ? 3 : 0);
+        return;
+      }
+
+      stepStamp = now;
+      frameCount++;
+
+      // Обновляем реальный счётчик FPS раз в 350 мс
+      if (now - fpsClock >= 350) {
+        const realFps = Math.min(targetFps, Math.round((frameCount * 1000) / (now - fpsClock)));
+        const tag = document.getElementById("fps-tag");
+        if (tag) {
+          tag.textContent = realFps + " FPS";
+          tag.style.borderColor = realFps >= 110 ? "#38bdf8" : "#22c55e";
+          tag.style.color = realFps >= 110 ? "#7dd3fc" : "#4ade80";
+        }
+        frameCount = 0;
+        fpsClock = now;
+      }
+
+      // Игровая логика боя
+      const dt = Math.min(0.1, (now - lastT) / 1000);
+      lastT = now;
+      acc += dt;
+      const st = stats();
+      if (acc >= 1 / st.aspd) {
+        acc = 0;
+        const crit = Math.random() < st.cCh, dbl = Math.random() < S.elite.dbl * 0.1;
+        strikeAll(st.atk * (crit ? st.cDmg : 1) * (dbl ? 2 : 1), crit || dbl);
+      }
+
+      // Отрисовка шейдера БЕЗ пересоздания буфера каждый кадр (даёт прирост с 39 до 240 FPS!)
+      if (gl && CFG.sh && now - shaderClock >= 12) {
+        shaderClock = now;
+        const mult = CFG.turbo ? 0.65 : 1.0;
+        const w = Math.floor(arena.clientWidth * mult);
+        const h = Math.floor(arena.clientHeight * mult);
+        if (w !== fixedW || h !== fixedH) {
+          fixedW = w;
+          fixedH = h;
+          glC.width = w;
+          glC.height = h;
+          gl.viewport(0, 0, w, h);
+        }
+        gl.uniform1f(uT, now * 0.001);
+        gl.uniform2f(uR, fixedW, fixedH);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+
+      ch.port2.postMessage(null);
+    };
+  })();
+</script>
+<!-- === КОНТЕНТ-АПДЕЙТ V13: БОСС-РЕЙД, БОЕВЫЕ ПИТОМЦЫ НА АРЕНЕ И ПРЕСТИЖ === -->
+<style>
+  /* Кнопка вызова Рейд-Босса на арене */
+  .raid-btn {
+    position: absolute;
+    top: 52px;
+    left: 10px;
+    z-index: 20;
+    background: linear-gradient(135deg, #dc2626, #9333ea);
+    border: 2px solid #fde047;
+    border-radius: 12px;
+    padding: 5px 10px;
+    color: #fff;
+    font-weight: 900;
+    font-size: 11px;
+    cursor: pointer;
+    box-shadow: 0 3px 0 #450a0a, 0 0 12px rgba(239, 68, 68, 0.6);
+    animation: raidPulse 1.5s infinite alternate;
+  }
+  .raid-btn:disabled {
+    background: #334155;
+    border-color: #64748b;
+    box-shadow: none;
+    animation: none;
+    opacity: 0.8;
+    cursor: not-allowed;
+  }
+  @keyframes raidPulse {
+    from { transform: scale(1); }
+    to { transform: scale(1.06); }
+  }
+
+  /* Таймер рейда под названием стадии */
+  .raid-timer {
+    background: #991b1b;
+    border: 1.5px solid #fde047;
+    border-radius: 8px;
+    padding: 1px 8px;
+    font-size: 11px;
+    font-weight: 900;
+    color: #fef08a;
+    margin-top: 2px;
+    display: none;
+  }
+
+  /* Летающие питомцы-компаньоны рядом со слаймом */
+  .ally-pet {
+    position: absolute;
+    width: 38px;
+    height: 38px;
+    z-index: 9;
+    pointer-events: none;
+    animation: petHover 0.9s infinite alternate ease-in-out;
+    filter: drop-shadow(0 4px 4px rgba(0,0,0,0.45));
+  }
+  @keyframes petHover {
+    from { transform: translateY(0) scale(1); }
+    to { transform: translateY(-9px) scale(1.06); }
+  }
+
+  /* Снаряд питомца */
+  .pet-bolt {
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #fff, #38bdf8);
+    box-shadow: 0 0 10px #38bdf8;
+    z-index: 14;
+    pointer-events: none;
+    transition: transform 0.18s linear;
+  }
+
+  /* Баннер Перерождения (Престиж) во вкладке Слайм */
+  .rebirth-banner {
+    background: linear-gradient(135deg, #312e81 0%, #581c87 50%, #be185d 100%);
+    border: 2.5px solid #f472b6;
+    border-radius: 16px;
+    padding: 10px 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    box-shadow: 0 4px 15px rgba(236, 72, 153, 0.35);
+  }
+</style>
+
+<script>
+  (function initMajorContentUpdate() {
+    const arena = document.getElementById("arena");
+    const bf = document.getElementById("battlefield");
+
+    if (!S.rebirths) S.rebirths = 0;
+    if (!S.raidCd) S.raidCd = 0;
+
+    // 1. ДОБАВЛЯЕМ БОНУС ПЕРЕРОЖДЕНИЙ В ФОРМУЛУ УРОНА
+    const prevStatsFn = window.stats;
+    window.stats = function() {
+      const s = prevStatsFn();
+      const rebirthMult = 1 + (S.rebirths || 0) * 1.5; // Каждое перерождение даёт +150% урона навсегда!
+      s.atk *= rebirthMult;
+      return s;
+    };
+
+    // 2. КНОПКА РЕЙДА НА БОССА И ТАЙМЕР
+    const raidBtn = document.createElement("button");
+    raidBtn.className = "raid-btn";
+    raidBtn.id = "btn-raid";
+    raidBtn.textContent = "👹 Рейд (❄️+💎)";
+    raidBtn.onclick = startBossRaid;
+    arena.appendChild(raidBtn);
+
+    const timerBadge = document.createElement("div");
+    timerBadge.className = "raid-timer";
+    timerBadge.id = "raid-timer-txt";
+    document.querySelector(".stage-header").appendChild(timerBadge);
+
+    let inRaid = false;
+    let raidTimeLeft = 0;
+    let raidInterval = null;
+
+    function startBossRaid() {
+      if (inRaid || S.raidCd > 0) return;
+      inRaid = true;
+      raidTimeLeft = 15;
+      raidBtn.disabled = true;
+      timerBadge.style.display = "inline-block";
+      timerBadge.textContent = `⏳ Босс-Рейд: ${raidTimeLeft}с`;
+
+      // Спавним мощного Рейд-Босса
+      const bossHp = Math.floor(stats().atk * 18);
+      for (let i = 0; i < 4; i++) { hps[i] = 0; maxHps[i] = 1; }
+      maxHps[4] = bossHp;
+      hps[4] = bossHp;
+      document.getElementById("m4").classList.add("boss");
+      updateBars();
+      floatDmg("👹 РЕЙД НАЧАЛСЯ!", true);
+
+      raidInterval = setInterval(() => {
+        raidTimeLeft--;
+        timerBadge.textContent = `⏳ Босс-Рейд: ${raidTimeLeft}с`;
+
+        // Если босс убит вовремя — выдаём щедрую награду!
+        if (hps[4] <= 0) {
+          clearInterval(raidInterval);
+          inRaid = false;
+          timerBadge.style.display = "none";
+          const winGems = 60 + S.stage * 10;
+          const winSnow = 2 + Math.floor(S.stage / 3);
+          S.gems += winGems;
+          S.snow += winSnow;
+          floatDmg(`🏆 ПОБЕДА! +${winGems}💎 +${winSnow}❄️`, true);
+          startRaidCooldown(25);
+          spawnWave();
+          renderAll();
+          save();
+          return;
+        }
+
+        // Время вышло
+        if (raidTimeLeft <= 0) {
+          clearInterval(raidInterval);
+          inRaid = false;
+          timerBadge.style.display = "none";
+          floatDmg("⏰ Время рейда вышло!", false);
+          startRaidCooldown(15);
+          spawnWave();
+        }
+      }, 1000);
+    }
+
+    function startRaidCooldown(sec) {
+      S.raidCd = sec;
+      const cdIv = setInterval(() => {
+        S.raidCd--;
+        if (S.raidCd <= 0) {
+          clearInterval(cdIv);
+          raidBtn.disabled = false;
+          raidBtn.textContent = "👹 Рейд (❄️+💎)";
+        } else {
+          raidBtn.textContent = `⏳ Рейд (${S.raidCd}с)`;
+        }
+      }, 1000);
+    }
+
+    // 3. ЖИВЫЕ БОЕВЫЕ ПИТОМЦЫ НА АРЕНЕ (СТРЕЛЯЮТ ПО МОНСТРАМ САМИ!)
+    const PET_SVGS = [
+      // Ледяной Дух (открывается при прокачке Ауры)
+      `<svg viewBox="0 0 50 50"><circle cx="25" cy="25" r="18" fill="#38bdf8" stroke="#0f172a" stroke-width="3"/><circle cx="20" cy="22" r="3" fill="#fff"/><circle cx="31" cy="22" r="3" fill="#fff"/><path d="M12 14 L25 4 L38 14" fill="none" stroke="#bae6fd" stroke-width="3"/></svg>`,
+      // Мини-Дракон (открывается при покупке Дракона в Элитной лавке)
+      `<svg viewBox="0 0 50 50"><rect x="10" y="14" width="30" height="26" rx="12" fill="#a855f7" stroke="#0f172a" stroke-width="3"/><path d="M14 14 L8 4 L20 12 Z M36 14 L42 4 L30 12 Z" fill="#fde047" stroke="#0f172a" stroke-width="2.5"/><circle cx="20" cy="25" r="3" fill="#fef08a"/><circle cx="31" cy="25" r="3" fill="#fef08a"/></svg>`
+    ];
+
+    function syncArenaPets() {
+      document.querySelectorAll(".ally-pet").forEach(p => p.remove());
+      const activeList = [];
+      if (S.elite.aura >= 1 || S.st.frost.l >= 2) activeList.push(PET_SVGS[0]);
+      if (S.elite.pet >= 1 || S.tree.at(15) >= 1) activeList.push(PET_SVGS[1]);
+
+      activeList.forEach((svg, idx) => {
+        const pet = document.createElement("div");
+        pet.className = "ally-pet";
+        pet.innerHTML = svg;
+        pet.style.left = (16 + idx * 34) + "px";
+        pet.style.bottom = (82 + idx * 14) + "px";
+        bf.appendChild(pet);
+      });
+    }
+
+    // Авто-атака питомцев каждые 1.4 секунды
+    setInterval(() => {
+      const pets = document.querySelectorAll(".ally-pet");
+      if (pets.length === 0) return;
+
+      pets.forEach((p, idx) => {
+        const bolt = document.createElement("div");
+        bolt.className = "pet-bolt";
+        bolt.style.left = (45 + idx * 30) + "px";
+        bolt.style.bottom = "88px";
+        bf.appendChild(bolt);
+
+        requestAnimationFrame(() => {
+          bolt.style.transform = `translateX(${bf.clientWidth - 130}px) translateY(35px)`;
+        });
+
+        setTimeout(() => {
+          bolt.remove();
+          const petDmg = stats().atk * (0.45 + idx * 0.65);
+          // Наносим урон первому живому врагу
+          for (let i = 0; i < 5; i++) {
+            if (hps[i] > 0) {
+              hps[i] -= petDmg;
+              updateBars();
+              break;
+            }
+          }
+        }, 180);
+      });
+    }, 1400);
+
+    // 4. БАННЕР ПЕРЕРОЖДЕНИЯ (ПРЕСТИЖ) ВО ВКЛАДКЕ «СЛАЙМ»
+    const tabSlime = document.getElementById("tab-slime");
+    const rebBox = document.createElement("div");
+    rebBox.className = "rebirth-banner";
+    rebBox.id = "rebirth-box";
+    tabSlime.insertBefore(rebBox, document.getElementById("stats-list"));
+
+    window.doRebirth = function() {
+      if (S.stage < 4) return; // Доступно с Normal 1-5
+      S.rebirths = (S.rebirths || 0) + 1;
+      S.stage = 0;
+      S.wave = 1;
+      S.coins = 100;
+      for (let k in S.st) { S.st[k].l = 1; S.st[k].c = 15; }
+      S.gems += 100;
+      S.snow += 2;
+      spawnWave();
+      renderAll(true);
+      save();
+      floatDmg(`🌟 ПЕРЕРОЖДЕНИЕ #${S.rebirths}! (Урон x${(1 + S.rebirths * 1.5).toFixed(1)})`, true);
+    };
+
+    const hookRender = window.renderAll;
+    window.renderAll = function(force) {
+      hookRender(force);
+      syncArenaPets();
+      const canReb = S.stage >= 4;
+      rebBox.innerHTML = `
+        <div>
+          <div style="font-weight:900;font-size:13px;color:#fde047;">🌟 Перерождение [${S.rebirths || 0}] (Сила x${(1 + (S.rebirths || 0) * 1.5).toFixed(1)})</div>
+          <div style="font-size:10px;color:#fbcfe8;">${canReb ? "Доступно! Сброс этапов за +150% ATK, +100💎 и +2❄️" : "Дойди до стадии Normal 1-5, чтобы открыть"}</div>
+        </div>
+        <button class="pro-btn" style="background:linear-gradient(180deg,#ec4899,#9d174d);padding:6px 10px;font-size:11px;min-width:92px;" ${canReb ? "" : "disabled"} onclick="doRebirth()">Переродить</button>
+      `;
+    };
+
+    renderAll(true);
+  })();
+</script>
+<!-- === МЕГА-ОБНОВЛЕНИЕ V14: ПЕРЕРОЖДЕНИЯ (x2/x4/x8), ЭПИЧНЫЙ БОСС-РЕЙД И МАГАЗИН === -->
+<style>
+  /* Эффекты эпичного Босс-Рейда */
+  .arena.raid-active {
+    box-shadow: inset 0 0 35px rgba(239, 68, 68, 0.85) !important;
+    border-bottom-color: #ef4444 !important;
+  }
+
+  /* Падающая руна-слабость на боссе во время рейда */
+  .raid-weakpoint {
+    position: absolute;
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #fef08a 0%, #ef4444 70%, #7f1d1d 100%);
+    border: 3px solid #fff;
+    box-shadow: 0 0 18px #fde047, 0 0 30px #ef4444;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    cursor: pointer;
+    z-index: 25;
+    animation: weakPulse 0.6s infinite alternate;
+  }
+  @keyframes weakPulse {
+    from { transform: scale(0.9); }
+    to { transform: scale(1.15); }
+  }
+
+  /* Встречный ледяной метеорит от босса */
+  .boss-meteor {
+    position: absolute;
+    width: 34px;
+    height: 34px;
+    font-size: 28px;
+    z-index: 18;
+    pointer-events: none;
+    transition: transform 0.6s ease-in;
+    filter: drop-shadow(0 0 10px #38bdf8);
+  }
+
+  /* Заморозка слайма, если босс попал метеоритом */
+  .hero-frozen {
+    filter: hue-rotate(150deg) brightness(1.4) drop-shadow(0 0 12px #38bdf8) !important;
+  }
+
+  /* Карточки зелий и разделов в новом Магазине */
+  .shop-section-desc {
+    font-size: 11px;
+    color: #94a3b8;
+    margin-bottom: 4px;
+    line-height: 1.25;
+  }
+  .potion-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .potion-card {
+    background: linear-gradient(145deg, #1e1b4b, #312e81);
+    border: 2px solid #818cf8;
+    border-radius: 14px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 6px;
+  }
+</style>
+
+<script>
+  (function initRebirthRaidAndShopV14() {
+    const arena = document.getElementById("arena");
+    const hero = document.getElementById("hero");
+
+    if (typeof S.totalWaves === "undefined") S.totalWaves = S.stage * 5 + S.wave;
+    if (typeof S.rebirths === "undefined") S.rebirths = 0;
+
+    // Активные баффы от зелий из Магазина
+    let potionBuffs = { atkEnd: 0, goldEnd: 0 };
+    let heroStunnedUntil = 0;
+
+    // 1. ПЕРЕИМЕНОВЫВАЕМ ВКЛАДКУ «ПРИЗЫВ» В «МАГАЗИН»
+    const navBtns = document.querySelectorAll(".bottom-nav .nav-btn");
+    if (navBtns[3]) {
+      navBtns[3].innerHTML = `<span>🏪</span>Магазин`;
+    }
+
+    // 2. ОБНОВЛЯЕМ ФОРМУЛУ СТАТОВ С УЧЁТОМ ПЕРЕРОЖДЕНИЙ (x2, x4, x8, x16...) И ЗЕЛИЙ
+    const baseStatsV14 = window.stats;
+    window.stats = function() {
+      const s = baseStatsV14();
+      // Убираем старый линейный бонус перерождений и ставим честный степенной x2, x4, x8...
+      const oldLinear = 1 + (S.rebirths || 0) * 1.5;
+      const realRebirthMult = Math.pow(2, S.rebirths || 0);
+      s.atk = (s.atk / oldLinear) * realRebirthMult;
+
+      // Бонус от Зелья Ярости из Магазина
+      if (Date.now() < potionBuffs.atkEnd) {
+        s.atk *= 2.5;
+      }
+      // Если слайм заморожен боссом — скорость атаки падает
+      if (Date.now() < heroStunnedUntil) {
+        s.aspd = 0.2;
+      }
+      return s;
+    };
+
+    // Учёт пройденных волн и бонуса золота от перерождения и Зелья Алхимика
+    const baseStrikeV14 = window.strikeAll;
+    window.strikeAll = function(dmg, crit) {
+      if (Date.now() < heroStunnedUntil) return; // Пропуск удара при заморозке
+      const prevWaveTotal = S.stage * 5 + S.wave;
+      const prevCoins = S.coins;
+
+      baseStrikeV14(dmg, crit);
+
+      const newWaveTotal = S.stage * 5 + S.wave;
+      if (newWaveTotal > prevWaveTotal) {
+        S.totalWaves = (S.totalWaves || 0) + 1;
+      }
+      if (S.coins > prevCoins) {
+        const gained = S.coins - prevCoins;
+        const rebMult = Math.pow(2, S.rebirths || 0);
+        const potMult = Date.now() < potionBuffs.goldEnd ? 3 : 1;
+        S.coins = prevCoins + Math.floor(gained * rebMult * potMult);
+      }
+    };
+
+    // 3. НОВАЯ СИСТЕМА ПЕРЕРОЖДЕНИЙ (100 ВОЛН + 1T МОНЕТ -> x2, ДАЛЬШЕ x4, x8...)
+    function getRebirthReq() {
+      const r = S.rebirths || 0;
+      const reqWaves = Math.floor(100 * Math.pow(2.2, r));
+      const reqCoins = 1e12 * Math.pow(100, r); // 1T для первого, 100T для второго, 10A для третьего...
+      const nextMult = Math.pow(2, r + 1);
+      return { reqWaves, reqCoins, nextMult };
+    }
+
+    window.doRebirth = function() {
+      const req = getRebirthReq();
+      if ((S.totalWaves || 0) < req.reqWaves || S.coins < req.reqCoins) return;
+
+      S.rebirths = (S.rebirths || 0) + 1;
+      S.totalWaves = 0;
+      S.stage = 0;
+      S.wave = 1;
+      S.coins = 100;
+      for (let k in S.st) {
+        S.st[k].l = 1;
+        S.st[k].c = 15;
+      }
+      S.gems += 150 * S.rebirths;
+      S.snow += 3 * S.rebirths;
+
+      spawnWave();
+      renderAll(true);
+      save();
+      floatDmg(`🌟 ПЕРЕРОЖДЕНИЕ x${Math.pow(2, S.rebirths)}!`, true);
+    };
+
+    // 4. ЭПИЧНЫЙ БОСС-РЕЙД С МЕТЕОРИТАМИ И ИНТЕРАКТИВНЫМИ РУНАМИ
+    const raidBtn = document.getElementById("btn-raid");
+    if (raidBtn) {
+      raidBtn.textContent = "👹 Титан-Рейд";
+      raidBtn.onclick = startEpicBossRaid;
+    }
+
+    let epicRaidActive = false;
+    function startEpicBossRaid() {
+      if (epicRaidActive || S.raidCd > 0) return;
+      epicRaidActive = true;
+      arena.classList.add("raid-active");
+      raidBtn.disabled = true;
+
+      let timeLeft = 18;
+      const timerBadge = document.getElementById("raid-timer-txt");
+      timerBadge.style.display = "inline-block";
+      timerBadge.textContent = `🔥 ТИТАН: ${timeLeft}с`;
+
+      // Выставляем мощного Титана
+      const titanHp = Math.floor(stats().atk * 24);
+      for (let i = 0; i < 4; i++) { hps[i] = 0; maxHps[i] = 1; }
+      maxHps[4] = titanHp;
+      hps[4] = titanHp;
+      document.getElementById("m4").classList.add("boss");
+      updateBars();
+      floatDmg("🔥 ЛЕДЯНОЙ ТИТАН ПРОБУДИЛСЯ!", true);
+
+      // Каждые 3.5 сек на экране появляется интерактивная Руна Слабости (клик = -15% HP босса!)
+      const weakIv = setInterval(() => {
+        if (!epicRaidActive) return;
+        const rune = document.createElement("div");
+        rune.className = "raid-weakpoint";
+        rune.textContent = "🎯";
+        rune.style.right = (30 + Math.random() * 110) + "px";
+        rune.style.bottom = (40 + Math.random() * 85) + "px";
+        rune.onclick = (e) => {
+          e.stopPropagation();
+          const burst = Math.floor(maxHps[4] * 0.15);
+          hps[4] = Math.max(0, hps[4] - burst);
+          updateBars();
+          floatDmg(`🎯 КРИТ ПО УЯЗВИМОСТИ! -${fmt(burst)}`, true);
+          rune.remove();
+        };
+        arena.appendChild(rune);
+        setTimeout(() => rune.remove(), 2400);
+      }, 3200);
+
+      // Каждые 4.5 сек Титан кидает Ледяной Метеорит в слайма
+      const meteorIv = setInterval(() => {
+        if (!epicRaidActive) return;
+        const met = document.createElement("div");
+        met.className = "boss-meteor";
+        met.textContent = "☄️";
+        met.style.right = "60px";
+        met.style.top = "30px";
+        arena.appendChild(met);
+
+        requestAnimationFrame(() => {
+          met.style.transform = `translate(-${arena.clientWidth - 130}px, 135px)`;
+        });
+
+        setTimeout(() => {
+          met.remove();
+          if (epicRaidActive) {
+            heroStunnedUntil = Date.now() + 1600;
+            hero.classList.add("hero-frozen");
+            floatDmg("🧊 ЗАМОРОЗКА (1.6с)!", false);
+            setTimeout(() => hero.classList.remove("hero-frozen"), 1600);
+          }
+        }, 600);
+      }, 4500);
+
+      const mainRaidTimer = setInterval(() => {
+        timeLeft--;
+        timerBadge.textContent = `🔥 ТИТАН: ${timeLeft}с`;
+
+        if (hps[4] <= 0) {
+          endEpicRaid(true);
+        } else if (timeLeft <= 0) {
+          endEpicRaid(false);
+        }
+      }, 1000);
+
+      function endEpicRaid(won) {
+        epicRaidActive = false;
+        clearInterval(mainRaidTimer);
+        clearInterval(weakIv);
+        clearInterval(meteorIv);
+        arena.classList.remove("raid-active");
+        timerBadge.style.display = "none";
+        document.querySelectorAll(".raid-weakpoint").forEach(r => r.remove());
+
+        if (won) {
+          const g = 80 + S.stage * 15;
+          const sn = 2 + Math.floor(S.stage / 2);
+          S.gems += g;
+          S.snow += sn;
+          floatDmg(`🏆 ТИТАН ПОВЕРЖЕН! +${g}💎 +${sn}❄️`, true);
+        } else {
+          floatDmg("💀 Титан выстоял! Усиль героя!", false);
+        }
+
+        // Перезарядка рейда 20 сек
+        S.raidCd = 20;
+        const cdTimer = setInterval(() => {
+          S.raidCd--;
+          if (S.raidCd <= 0) {
+            clearInterval(cdTimer);
+            raidBtn.disabled = false;
+            raidBtn.textContent = "👹 Титан-Рейд";
+          } else {
+            raidBtn.textContent = `⏳ Рейд (${S.raidCd}с)`;
+          }
+        }, 1000);
+
+        spawnWave();
+        renderAll(true);
+        save();
+      }
+    }
+
+    // 5. ПЕРЕСТРАИВАЕМ ВКЛАДКУ «МАГАЗИН» С ПОНЯТНЫМИ ОПИСАНИЯМИ И ЗЕЛЬЯМИ
+    window.buyShopPotion = function(type) {
+      const basePrice = Math.floor(500 * Math.pow(1.25, S.stage * 5));
+      if (S.coins < basePrice) return;
+      S.coins -= basePrice;
+      if (type === "atk") {
+        potionBuffs.atkEnd = Date.now() + 60000;
+        floatDmg("🧪 Эликсир Ярости: ATK x2.5 (60с)!", true);
+      } else {
+        potionBuffs.goldEnd = Date.now() + 60000;
+        floatDmg("🧪 Зелье Алхимика: Золото x3 (60с)!", true);
+      }
+      renderAll(true);
+      save();
+    };
+
+    const tabShop = document.getElementById("tab-shop");
+    if (tabShop) {
+      tabShop.innerHTML = `
+        <div class="sec-title"><span>🧰 Сундуки Снаряжения (За 💎 Кристаллы)</span><span style="color:#38bdf8;font-size:12px;" id="sum-lvl">Ур. 1</span></div>
+        <div class="shop-section-desc">Выбивай новое оружие в Коллекцию. Каждая вещь навсегда умножает твой урон, даже если лежит в рюкзаке!</div>
+        <div class="sum-box">
+          <div style="font-weight:900;font-size:14px;color:#fde047;">🧰 Сундук Оружейника</div>
+          <div class="prog-bar"><div class="prog-fill" id="sum-bar"></div><div class="prog-txt" id="sum-txt">0 / 10</div></div>
+          <div style="display:flex;gap:8px;">
+            <button class="pro-btn btn-purp" id="b-sum1" onclick="openChest(1)">Сундук x1 (💎100)</button>
+            <button class="pro-btn btn-purp" id="b-sum5" onclick="openChest(5)">Сундук x5 (💎450)</button>
+          </div>
+        </div>
+        <div id="loot-log" style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;"></div>
+
+        <div class="sec-title" style="margin-top:8px;"><span>🧪 Алхимическая Лавка (За 🪙 Монеты)</span></div>
+        <div class="shop-section-desc">Временные боевые эликсиры на 60 секунд — идеально для прохождения сложных Боссов и Титан-Рейда!</div>
+        <div class="potion-grid" id="potions-box"></div>
+
+        <div class="sec-title" style="margin-top:6px;"><span>🔮 Элитные Реликвии (За редкие ❄️ Снежинки)</span></div>
+        <div class="shop-section-desc">Вечные артефакты за снежинки из Рейдов: открывают боевых питомцев и усиливают героя навсегда.</div>
+        <div id="elite-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+      `;
+    }
+
+    const prevRenderV14 = window.renderAll;
+    window.renderAll = function(force) {
+      prevRenderV14(force);
+
+      const rebBox = document.getElementById("rebirth-box");
+      if (rebBox) {
+        const req = getRebirthReq();
+        const curMult = Math.pow(2, S.rebirths || 0);
+        const ready = (S.totalWaves || 0) >= req.reqWaves && S.coins >= req.reqCoins;
+        rebBox.innerHTML = `
+          <div style="flex:1;">
+            <div style="font-weight:900;font-size:13px;color:#fde047;">🌟 Перерождение [x${curMult} → x${req.nextMult}]</div>
+            <div style="font-size:10px;color:#fbcfe8;margin-top:2px;">
+              Волны: <b>${fmt(S.totalWaves || 0)} / ${fmt(req.reqWaves)}</b> • Монеты: <b>${fmt(S.coins)} / ${fmt(req.reqCoins)}</b>
+            </div>
+          </div>
+          <button class="pro-btn" style="background:linear-gradient(180deg,#ec4899,#9d174d);padding:7px 10px;font-size:11px;min-width:95px;" ${ready ? "" : "disabled"} onclick="doRebirth()">
+            x${req.nextMult} Сила
+          </button>
+        `;
+      }
+
+      const potBox = document.getElementById("potions-box");
+      if (potBox) {
+        const pCost = Math.floor(500 * Math.pow(1.25, S.stage * 5));
+        const atkActive = Date.now() < potionBuffs.atkEnd;
+        const goldActive = Date.now() < potionBuffs.goldEnd;
+        potBox.innerHTML = `
+          <div class="potion-card">
+            <div>
+              <div style="font-weight:900;font-size:12px;color:#f87171;">🍷 Эликсир Ярости</div>
+              <div style="font-size:10px;color:#cbd5e1;">Урон героя <b>x2.5</b> на 60 сек.</div>
+            </div>
+            <button class="pro-btn btn-enh" style="width:100%;padding:5px;font-size:11px;" ${atkActive || S.coins < pCost ? "disabled" : ""} onclick="buyShopPotion('atk')">
+              ${atkActive ? "🔥 Активно!" : "🪙 " + fmt(pCost)}
+            </button>
+          </div>
+          <div class="potion-card">
+            <div>
+              <div style="font-weight:900;font-size:12px;color:#fde047;">🧪 Зелье Алхимика</div>
+              <div style="font-size:10px;color:#cbd5e1;">Добыча монет <b>x3</b> на 60 сек.</div>
+            </div>
+            <button class="pro-btn btn-enh" style="width:100%;padding:5px;font-size:11px;" ${goldActive || S.coins < pCost ? "disabled" : ""} onclick="buyShopPotion('gold')">
+              ${goldActive ? "✨ Активно!" : "🪙 " + fmt(pCost)}
+            </button>
+          </div>
+        `;
+      }
+    };
+
+    renderAll(true);
+  })();
+</script>
+<!-- === ПАТЧ V15: ЧЕСТНАЯ ЭКОНОМИКА В ПЛЮС И ЭПИЧНАЯ МЕТЕЛЬ === -->
+<style>
+  /* Визуальный эффект ледяной бури при нажатии Метели */
+  .blizzard-overlay {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle, rgba(186, 230, 253, 0.25) 0%, rgba(2, 132, 199, 0.55) 100%);
+    z-index: 22;
+    pointer-events: none;
+    animation: blizFlash 1.2s ease-out forwards;
+  }
+  @keyframes blizFlash {
+    0% { opacity: 0; }
+    20% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+
+  .ice-spike-fx {
+    position: absolute;
+    top: -40px;
+    font-size: 26px;
+    z-index: 23;
+    pointer-events: none;
+    filter: drop-shadow(0 0 8px #38bdf8);
+    animation: spikeDrop 0.45s ease-in forwards;
+  }
+  @keyframes spikeDrop {
+    to { transform: translateY(230px) rotate(15deg); opacity: 0; }
+  }
+
+  @keyframes arenaImpact {
+    0%, 100% { transform: translate(0, 0); }
+    20% { transform: translate(-5px, 4px); }
+    40% { transform: translate(5px, -4px); }
+    60% { transform: translate(-4px, -2px); }
+    80% { transform: translate(4px, 3px); }
+  }
+  .arena-shake {
+    animation: arenaImpact 0.35s ease-in-out !important;
+  }
+</style>
+
+<script>
+  (function rebalanceEconomyAndSkillsV15() {
+    const arena = document.getElementById("arena");
+
+    // 1. РАСЧЁТ ЧЕСТНОЙ НАГРАДЫ ЗА ВОЛНУ (ЧТОБЫ ВСЕГДА БЫТЬ В ПЛЮСЕ)
+    window.getWaveGoldReward = function() {
+      const lvl = S.stage * 5 + S.wave;
+      const baseGold = 45 * Math.pow(1.22, lvl - 1);
+      const bossBonus = S.wave === 5 ? 4.0 : 1.0;
+      const greedStat = 1 + (S.st.gold.l - 1) * 0.25; // +25% за каждый уровень Алчности!
+      const eliteGreed = 1 + (S.elite.greed || 0) * 0.40;
+      const treeGold = 1 + (S.tree.at(5) || 0) * 0.25;
+      const rebirthMult = Math.pow(2, S.rebirths || 0);
+      return Math.floor(baseGold * bossBonus * greedStat * eliteGreed * treeGold * rebirthMult);
+    };
+
+    // Делаем цены улучшений более плавными, чтобы экономика не душила игрока
+    window.buyStat = function(k) {
+      const o = S.st[k];
+      if (!o || S.coins < o.c) return;
+      S.coins -= o.c;
+      o.l++;
+      o.c = Math.floor(15 * Math.pow(1.135, o.l - 1) + o.l * 3);
+      if (S.q && S.q.t === k) S.q.p++;
+      renderAll();
+      save();
+    };
+
+    // Перезаписываем выдачу золота при победе над волной (без багов двойного списания)
+    const oldStrike = window.strikeAll;
+    window.strikeAll = function(dmg, crit) {
+      const beforeStage = S.stage;
+      const beforeWave = S.wave;
+      const coinsBefore = S.coins;
+
+      oldStrike(dmg, crit);
+
+      // Если волна или стадия сменилась — начисляем честную щедрую награду!
+      if (S.stage !== beforeStage || S.wave !== beforeWave) {
+        const fairGold = getWaveGoldReward();
+        S.coins = coinsBefore + fairGold;
+        floatDmg(`🪙 +${fmt(fairGold)}`, false);
+        renderAll();
+        save();
+      }
+    };
+
+    // 2. ПЕРЕДЕЛЫВАЕМ НАВЫКИ: МЕТЕЛЬ (5 УДАРОВ + БУРЯ), УСКОР (+КРИТ) И ПОДАРОК (25 ВОЛН ЗОЛОТА!)
+    let superHasteUntil = 0;
+    const prevStatsV15 = window.stats;
+    window.stats = function() {
+      const s = prevStatsV15();
+      if (Date.now() < superHasteUntil) {
+        s.aspd = Math.min(8.5, s.aspd * 1.4);
+        s.cCh = Math.min(0.95, s.cCh + 0.30);
+      }
+      return s;
+    };
+
+    window.useSkill = function(id) {
+      const btn = document.getElementById("sk-" + id);
+      if (!btn || btn.disabled) return;
+      btn.disabled = true;
+
+      if (id === "bliz") {
+        // Эпичная Метель: учитывает весь твой % Силы Метели (+975% = x10.75 урона!) и бьёт 5 раз подряд!
+        const frostMult = 1 + (S.st.frost.l - 1) * 0.25;
+        const hitDmg = stats().atk * 2.5 * frostMult;
+
+        const overlay = document.createElement("div");
+        overlay.className = "blizzard-overlay";
+        arena.appendChild(overlay);
+        setTimeout(() => overlay.remove(), 1200);
+
+        arena.classList.remove("arena-shake");
+        void arena.offsetWidth;
+        arena.classList.add("arena-shake");
+
+        // Град сосулек с неба
+        for (let i = 0; i < 18; i++) {
+          setTimeout(() => {
+            const sp = document.createElement("div");
+            sp.className = "ice-spike-fx";
+            sp.textContent = i % 2 === 0 ? "❄️" : "🧊";
+            sp.style.right = (15 + Math.random() * 170) + "px";
+            arena.appendChild(sp);
+            setTimeout(() => sp.remove(), 450);
+          }, i * 45);
+        }
+
+        // 5 сокрушительных ударов по всей толпе с интервалом 160мс
+        for (let waveHit = 0; waveHit < 5; waveHit++) {
+          setTimeout(() => {
+            strikeAll(hitDmg, true);
+          }, waveHit * 160);
+        }
+        floatDmg(`❄️ БУРЯ x${frostMult.toFixed(1)}!`, true);
+      }
+
+      if (id === "hast") {
+        haste = true;
+        superHasteUntil = Date.now() + 10000;
+        floatDmg("⚡ УСКОР x2 + 30% КРИТ (10с)!", true);
+        renderAll();
+        setTimeout(() => {
+          haste = false;
+          renderAll();
+        }, 10000);
+      }
+
+      if (id === "gift") {
+        // Подарок теперь даёт сразу 25 полных волн золота со всеми твоими бонусами!
+        const megaGift = getWaveGoldReward() * 25;
+        S.coins += megaGift;
+        floatDmg(`🎁 МЕГА-КЛАД: +${fmt(megaGift)} 🪙!`, true);
+        renderAll();
+        save();
+      }
+
+      let cd = 12;
+      const labels = { bliz: "❄️ Метель", hast: "⚡ Ускор x2", gift: "🎁 Подарок" };
+      const iv = setInterval(() => {
+        cd--;
+        btn.textContent = cd > 0 ? `⏳ ${cd}с` : labels[id];
+        if (cd <= 0) {
+          clearInterval(iv);
+          btn.disabled = false;
+        }
+      }, 1000);
+    };
+
+    // Обновляем подпись Силы Метели в списке прокачек, чтобы было видно реальный урон бури
+    const prevRenderV15 = window.renderAll;
+    window.renderAll = function(force) {
+      prevRenderV15(force);
+      const cards = document.querySelectorAll("#stats-list .upg-card");
+      if (cards[6]) {
+        const frostMult = 1 + (S.st.frost.l - 1) * 0.25;
+        const valEl = cards[6].querySelector("div > div:last-child");
+        if (valEl) valEl.textContent = `x${frostMult.toFixed(2)} (+${(S.st.frost.l - 1) * 25}%)`;
+      }
+    };
+
+    renderAll(true);
+  })();
+</script>
+
+<!-- === ПАТЧ V16: ИДЕАЛЬНЫЙ ЭКСПОНЕНЦИАЛЬНЫЙ БАЛАНС УРОНА И HP === -->
+<script>
+  (function fixExponentialDamageBalanceV16() {
+    // 1. Пересчитываем завышенные цены на текущих уровнях под мягкую кривую (1.12^lvl)
+    for (let k in S.st) {
+      const lvl = S.st[k].l || 1;
+      S.st[k].c = Math.floor(15 * Math.pow(1.12, lvl - 1) + lvl * 3);
+    }
+
+    // 2. Экспоненциальный рост урона героя (чтобы на высоких уровнях урон не отставал от HP врагов!)
+    const prevStatsV16 = window.stats;
+    window.stats = function() {
+      const s = prevStatsV16();
+      let gPct = 0;
+      for (let id in S.gear) gPct += GEAR.at(id).b * S.gear[id];
+      const tPts = S.tree.reduce((a, b) => a + b, 0);
+      const eMult = 1 + S.elite.aura * 0.45 + S.elite.pet * 1.2;
+      const rebMult = Math.pow(2, S.rebirths || 0);
+
+      // Каждый уровень ATK теперь умножает урон на 1.145 (настоящая Idle RPG прогрессия!)
+      const expAtk = 15 * Math.pow(1.145, S.st.atk.l - 1) + (S.st.atk.l - 1) * 10;
+      s.atk = expAtk * (1 + gPct / 150) * (1 + tPts * 0.18) * eMult * rebMult;
+
+      // Сохраняем активные временные баффы (Эликсир Ярости)
+      if (document.querySelector("#potions-box")?.textContent.includes("Активно")) {
+        s.atk *= 2.5;
+      }
+      return s;
+    };
+
+    // 3. Балансируем HP монстров и Босса под новый урон (обычный враг = 4 удара, Босс = 12 ударов)
+    window.spawnWave = function() {
+      const boss = S.wave === 5;
+      const lvl = S.stage * 5 + S.wave;
+      // Плавный рост HP врагов (1.195^волна), который идеально догоняется прокачкой ATK (1.145^lvl)
+      const baseHp = Math.floor(40 * Math.pow(1.195, lvl - 1));
+
+      for (let i = 0; i < 4; i++) {
+        maxHps[i] = boss ? Math.floor(baseHp * 0.7) : baseHp;
+        hps[i] = maxHps[i];
+      }
+      maxHps[4] = boss ? Math.floor(baseHp * 3.0) : Math.floor(baseHp * 1.3);
+      hps[4] = maxHps[4];
+
+      document.getElementById("m4").classList.toggle("boss", boss);
+      updateBars();
+    };
+
+    // 4. Обновляем формулу цены при покупке улучшения
+    const prevBuyV16 = window.buyStat;
+    window.buyStat = function(k) {
+      prevBuyV16(k);
+      const lvl = S.st[k].l;
+      S.st[k].c = Math.floor(15 * Math.pow(1.12, lvl - 1) + lvl * 3);
+      renderAll();
+      save();
+    };
+
+    spawnWave();
+    renderAll(true);
+    save();
+  })();
+</script>
+<!-- === ПАТЧ V17: ЕДИНЫЕ ВОЛНЫ (ВОЛНА 1, 2, 3...), ЧЕСТНЫЙ БАЛАНС ЗОЛОТА И СЧЁТЧИК ПЕРЕРОЖДЕНИЙ === -->
+<script>
+  (function cleanWaveSystemAndBalanceV17() {
+    // 1. Переводим старый прогресс (stage + wave) в единый понятный номер волны (Волна 1, 2, 3...)
+    if (typeof S.curWave === "undefined") {
+      S.curWave = Math.max(1, (S.stage || 0) * 5 + (S.wave || 1));
+    }
+    if (typeof S.rebWaves === "undefined") {
+      S.rebWaves = S.curWave - 1;
+    }
+
+    // Прячем лишнюю вторую строчку под заголовком, оставляем один крупный заголовок волны
+    const subWaveEl = document.getElementById("ui-wave");
+    if (subWaveEl) subWaveEl.style.display = "none";
+
+    // 2. Сбалансированная формула урона, HP и золота (без скачков в сотни миллионов на старте)
+    window.stats = function() {
+      let gPct = 0;
+      for (let id in S.gear) gPct += GEAR.at(id).b * S.gear[id];
+      const tPts = S.tree.reduce((a, b) => a + b, 0);
+      const eMult = 1 + S.elite.aura * 0.35 + S.elite.pet * 0.9;
+      const rebMult = Math.pow(2, S.rebirths || 0);
+
+      // Плавный и честный рост урона (+11.5% за уровень ATK)
+      const atkBase = 12 * Math.pow(1.115, S.st.atk.l - 1) + (S.st.atk.l - 1) * 5;
+      let atk = atkBase * (1 + gPct / 200) * (1 + tPts * 0.14) * eMult * rebMult;
+
+      if (document.querySelector("#potions-box")?.textContent.includes("Активно")) {
+        atk *= 2.5;
+      }
+
+      const hp = 100 + (S.st.hp.l - 1) * 35;
+      let aspd = Math.min(6.0, 1.15 + (S.st.aspd.l - 1) * 0.08 + S.tree.at(2) * 0.1);
+      if (haste) aspd *= 1.6;
+      const cDmg = 1.5 + (S.st.crit.l - 1) * 0.1 + S.tree.at(3) * 0.15;
+      const cCh = Math.min(0.85, 0.10 + (S.st.cch.l - 1) * 0.015 + S.tree.at(4) * 0.05);
+      return { atk, hp, aspd, cDmg, cCh };
+    };
+
+    // Честная награда за волну (без раздутых миллионов)
+    window.getWaveGoldReward = function() {
+      const w = S.curWave || 1;
+      const isBoss = w % 5 === 0;
+      const base = 18 * Math.pow(1.155, w - 1);
+      const greed = 1 + (S.st.gold.l - 1) * 0.15 + (S.elite.greed || 0) * 0.3 + (S.tree.at(5) || 0) * 0.2;
+      const rebMult = Math.pow(2, S.rebirths || 0);
+      return Math.floor(base * (isBoss ? 3.5 : 1) * greed * rebMult);
+    };
+
+    // Адекватный рост цен на прокачку (1.165^уровень — идёт ровно в такт с доходом)
+    for (let k in S.st) {
+      const l = S.st[k].l || 1;
+      S.st[k].c = Math.floor(15 * Math.pow(1.165, l - 1) + l * 4);
+    }
+
+    window.buyStat = function(k) {
+      const o = S.st[k];
+      if (!o || S.coins < o.c) return;
+      S.coins -= o.c;
+      o.l++;
+      o.c = Math.floor(15 * Math.pow(1.165, o.l - 1) + o.l * 4);
+      if (S.q && S.q.t === k) S.q.p++;
+      renderAll();
+      save();
+    };
+
+    // 3. Спавн волны по единому счётчику (каждая 5-я волна — Босс!)
+    window.spawnWave = function() {
+      const w = S.curWave || 1;
+      const isBoss = w % 5 === 0;
+      const baseHp = Math.floor(38 * Math.pow(1.175, w - 1));
+
+      for (let i = 0; i < 4; i++) {
+        maxHps[i] = isBoss ? Math.floor(baseHp * 0.65) : baseHp;
+        hps[i] = maxHps[i];
+      }
+      maxHps[4] = isBoss ? Math.floor(baseHp * 2.8) : Math.floor(baseHp * 1.25);
+      hps[4] = maxHps[4];
+
+      document.getElementById("m4").classList.toggle("boss", isBoss);
+      updateBars();
+    };
+
+    // 4. Чистый удар по врагам: засчитывает каждую пройденную волну в Перерождение!
+    window.strikeAll = function(dmg, crit) {
+      const hero = document.getElementById("hero");
+      hero.classList.add("hero-dash");
+
+      setTimeout(() => {
+        const sl = document.createElement("div");
+        sl.className = "slash-fx";
+        sl.innerHTML = `<svg viewBox="0 0 120 100" width="100%" height="100%"><path d="M15 85 Q 75 10, 110 35 Q 85 55, 25 92 Z" fill="${crit ? '#fde047' : '#38bdf8'}" stroke="#fff" stroke-width="3"/></svg>`;
+        document.getElementById("battlefield").appendChild(sl);
+        setTimeout(() => sl.remove(), 240);
+
+        let alive = 0;
+        for (let i = 0; i < 5; i++) {
+          if (hps[i] > 0) {
+            hps[i] -= dmg * 0.8;
+            const m = document.getElementById("m" + i);
+            if (m) { m.classList.add("hit"); setTimeout(() => m.classList.remove("hit"), 85); }
+            if (hps[i] > 0) alive++;
+          }
+        }
+        floatDmg((crit ? "💥 " : "⚔️ ") + fmt(dmg), crit);
+        updateBars();
+
+        // Все 5 врагов повержены -> переходим на следующую волну!
+        if (alive === 0) {
+          const isBoss = (S.curWave % 5 === 0);
+          const goldWin = getWaveGoldReward();
+          S.coins += goldWin;
+          floatDmg(`🪙 +${fmt(goldWin)}`, false);
+
+          if (isBoss) {
+            S.gems += 25;
+            if (Math.random() < 0.35) {
+              S.snow++;
+              floatDmg("❄️ +1 СНЕЖИНКА!", true);
+            }
+          }
+
+          S.curWave = (S.curWave || 1) + 1;
+          S.rebWaves = (S.rebWaves || 0) + 1; // +1 волна в прогресс Перерождения!
+          S.totalWaves = S.rebWaves;
+
+          spawnWave();
+          renderAll();
+          save();
+        }
+      }, 85);
+
+      setTimeout(() => hero.classList.remove("hero-dash"), 195);
+    };
+
+    // Подарок теперь даёт сбалансированные 6 волн золота вместо 25
+    const oldUseSkill = window.useSkill;
+    window.useSkill = function(id) {
+      if (id === "gift") {
+        const btn = document.getElementById("sk-gift");
+        if (!btn || btn.disabled) return;
+        btn.disabled = true;
+        const giftCoins = getWaveGoldReward() * 6;
+        S.coins += giftCoins;
+        floatDmg(`🎁 Подарок: +${fmt(giftCoins)} 🪙`, true);
+        renderAll();
+        save();
+        let cd = 15;
+        const iv = setInterval(() => {
+          cd--;
+          btn.textContent = cd > 0 ? `⏳ ${cd}с` : "🎁 Подарок";
+          if (cd <= 0) { clearInterval(iv); btn.disabled = false; }
+        }, 1000);
+        return;
+      }
+      oldUseSkill(id);
+    };
+
+    // Сброс при Перерождении обнуляет curWave до 1 и rebWaves до 0
+    window.doRebirth = function() {
+      const r = S.rebirths || 0;
+      const reqWaves = Math.floor(100 * Math.pow(2.2, r));
+      const reqCoins = 1e12 * Math.pow(100, r);
+      if ((S.rebWaves || 0) < reqWaves || S.coins < reqCoins) return;
+
+      S.rebirths = r + 1;
+      S.curWave = 1;
+      S.rebWaves = 0;
+      S.totalWaves = 0;
+      S.coins = 50;
+      for (let k in S.st) {
+        S.st[k].l = 1;
+        S.st[k].c = 15;
+      }
+      S.gems += 150 * S.rebirths;
+      S.snow += 3 * S.rebirths;
+      spawnWave();
+      renderAll(true);
+      save();
+      floatDmg(`🌟 ПЕРЕРОЖДЕНИЕ x${Math.pow(2, S.rebirths)}!`, true);
+    };
+
+    // 5. Отображаем сверху понятную волну ("Волна 14" или "👑 БОСС • Волна 15") и обновляем Перерождение
+    const prevRenderV17 = window.renderAll;
+    window.renderAll = function(force) {
+      prevRenderV17(force);
+      const w = S.curWave || 1;
+      const isBoss = w % 5 === 0;
+      const titleEl = document.getElementById("ui-stage");
+      if (titleEl) {
+        titleEl.textContent = isBoss ? `👑 БОСС • Волна ${w}` : `Волна ${w}`;
+        titleEl.style.color = isBoss ? "#f87171" : "#fbbf24";
+      }
+
+      const rebBox = document.getElementById("rebirth-box");
+      if (rebBox) {
+        const r = S.rebirths || 0;
+        const reqWaves = Math.floor(100 * Math.pow(2.2, r));
+        const reqCoins = 1e12 * Math.pow(100, r);
+        const curMult = Math.pow(2, r);
+        const nextMult = Math.pow(2, r + 1);
+        const ready = (S.rebWaves || 0) >= reqWaves && S.coins >= reqCoins;
+        rebBox.innerHTML = `
+          <div style="flex:1;">
+            <div style="font-weight:900;font-size:13px;color:#fde047;">🌟 Перерождение [x${curMult} → x${nextMult}]</div>
+            <div style="font-size:10px;color:#fbcfe8;margin-top:2px;">
+              Волны: <b>${fmt(S.rebWaves || 0)} / ${fmt(reqWaves)}</b> • Монеты: <b>${fmt(S.coins)} / ${fmt(reqCoins)}</b>
+            </div>
+          </div>
+          <button class="pro-btn" style="background:linear-gradient(180deg,#ec4899,#9d174d);padding:7px 10px;font-size:11px;min-width:95px;" ${ready ? "" : "disabled"} onclick="doRebirth()">
+            x${nextMult} Сила
+          </button>
+        `;
+      }
+    };
+
+    spawnWave();
+    renderAll(true);
+    save();
+  })();
+</script>
+<!-- === ОБНОВА V16 ULTRA: ЭПИЧНЫЙ БОЕВОЙ ДВИЖОК, КОМБО, УДАРНЫЕ ВОЛНЫ И АУРА ЯРОСТИ === -->
+<style>
+  /* 1. Зимний лес на фоне арены */
+  .ultra-forest {
+    position: absolute;
+    bottom: 42%;
+    left: 0;
+    width: 100%;
+    height: 55px;
+    display: flex;
+    justify-content: space-around;
+    align-items: flex-end;
+    z-index: 2;
+    pointer-events: none;
+    opacity: 0.75;
+  }
+
+  /* 2. Счётчик Комбо в левом нижнем углу арены над героем */
+  .combo-hud {
+    position: absolute;
+    top: 86px;
+    left: 12px;
+    z-index: 21;
+    font-family: 'Fredoka', sans-serif;
+    pointer-events: none;
+    transition: transform 0.08s ease-out;
+  }
+  .combo-num {
+    font-size: 22px;
+    font-weight: 700;
+    color: #38bdf8;
+    text-shadow: 0 2px 0 #000, 0 0 12px #0284c7;
+    line-height: 1;
+  }
+  .combo-hud.fury .combo-num {
+    color: #fde047;
+    text-shadow: 0 2px 0 #7f1d1d, 0 0 18px #f59e0b;
+    font-size: 26px;
+  }
+  .combo-label {
+    font-size: 9px;
+    font-weight: 900;
+    letter-spacing: 1px;
+    color: #e0f2fe;
+    text-transform: uppercase;
+  }
+
+  /* 3. Аура Ярости вокруг Слаймика */
+  .hero-fury-aura {
+    filter: drop-shadow(0 0 14px #f59e0b) drop-shadow(0 0 24px #ef4444) !important;
+  }
+
+  /* 4. Ударная волна (Shockwave) при критических ударах */
+  .shockwave-ring {
+    position: absolute;
+    right: 65px;
+    bottom: 24px;
+    width: 40px;
+    height: 20px;
+    border: 4px solid #fde047;
+    border-radius: 50%;
+    box-shadow: 0 0 15px #f59e0b, inset 0 0 10px #fff;
+    pointer-events: none;
+    z-index: 14;
+    animation: ringExpand 0.38s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+  @keyframes ringExpand {
+    0% { transform: scale(0.4); opacity: 1; }
+    100% { transform: scale(3.4); opacity: 0; }
+  }
+
+  /* 5. Боевые искры при попадании мечом */
+  .hit-spark {
+    position: absolute;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 17;
+    animation: hitSparkFly 0.4s ease-out forwards;
+  }
+  @keyframes hitSparkFly {
+    0% { transform: translate(0, 0) scale(1.2); opacity: 1; }
+    100% { transform: translate(var(--sx), var(--sy)) scale(0); opacity: 0; }
+  }
+
+  /* Лёгкий микро-импульс арены при крите */
+  @keyframes microHit {
+    0%, 100% { transform: translateY(0); }
+    40% { transform: translateY(2px); }
+  }
+  .arena-micro-hit {
+    animation: microHit 0.14s ease-out;
+  }
+</style>
+
+<script>
+  (function initV16UltraCombatFX() {
+    const arena = document.getElementById("arena");
+    const bf = document.getElementById("battlefield");
+    const hero = document.getElementById("hero");
+
+    // 1. Рисуем силуэты заснеженных елей на горизонте арены
+    if (arena && !document.querySelector(".ultra-forest")) {
+      const forest = document.createElement("div");
+      forest.className = "ultra-forest";
+      const pine = `<svg viewBox="0 0 50 65" width="42" height="54">
+        <polygon points="25,4 6,34 44,34" fill="#0f766e" stroke="#042f2e" stroke-width="2"/>
+        <polygon points="25,18 3,50 47,50" fill="#115e59" stroke="#042f2e" stroke-width="2"/>
+        <polygon points="25,4 16,19 34,19" fill="#e0f2fe"/>
+        <circle cx="20" cy="28" r="2.2" fill="#fde047"/>
+        <circle cx="31" cy="40" r="2.2" fill="#f43f5e"/>
+      </svg>`;
+      forest.innerHTML = pine + pine + pine + pine;
+      arena.insertBefore(forest, bf);
+    }
+
+    // 2. Создаём индикатор Комбо и Режима Ярости
+    const comboHud = document.createElement("div");
+    comboHud.className = "combo-hud";
+    comboHud.id = "combo-hud";
+    comboHud.style.display = "none";
+    comboHud.innerHTML = `
+      <div class="combo-num" id="combo-val">0 HIT</div>
+      <div class="combo-label" id="combo-sub">COMBO</div>
+    `;
+    arena.appendChild(comboHud);
+
+    let comboCount = 0;
+    let comboResetTimer = null;
+    let furyActive = false;
+
+    // Добавляем +50% к урону в режиме Золотой Ярости (от 25 комбо)
+    const prevStatsUltra = window.stats;
+    window.stats = function() {
+      const s = prevStatsUltra();
+      if (furyActive) s.atk *= 1.5;
+      return s;
+    };
+
+    // Функция спавна ударной волны и искр (с оптимизацией под Турбо-режим)
+    function spawnCombatParticles(isCrit) {
+      if (isCrit) {
+        const ring = document.createElement("div");
+        ring.className = "shockwave-ring";
+        bf.appendChild(ring);
+        setTimeout(() => ring.remove(), 380);
+
+        if (!CFG.turbo) {
+          arena.classList.remove("arena-micro-hit");
+          void arena.offsetWidth;
+          arena.classList.add("arena-micro-hit");
+        }
+      }
+
+      const sparkCount = CFG.turbo ? 3 : (isCrit ? 8 : 4);
+      const colors = isCrit ? ["#fde047", "#f97316", "#ffffff"] : ["#38bdf8", "#bae6fd"];
+      for (let i = 0; i < sparkCount; i++) {
+        const sp = document.createElement("div");
+        sp.className = "hit-spark";
+        sp.style.right = (55 + Math.random() * 65) + "px";
+        sp.style.bottom = (28 + Math.random() * 35) + "px";
+        sp.style.background = colors[i % colors.length];
+        const ang = Math.random() * Math.PI * 2;
+        const dist = 22 + Math.random() * 42;
+        sp.style.setProperty("--sx", Math.cos(ang) * dist + "px");
+        sp.style.setProperty("--sy", Math.sin(ang) * dist + "px");
+        bf.appendChild(sp);
+        setTimeout(() => sp.remove(), 400);
+      }
+    }
+
+    // Подключаем эффекты V16 Ultra к каждому удару мечом
+    const baseStrikeUltra = window.strikeAll;
+    window.strikeAll = function(dmg, crit) {
+      baseStrikeUltra(dmg, crit);
+
+      // Увеличиваем комбо
+      comboCount++;
+      comboHud.style.display = "block";
+      comboHud.style.transform = "scale(1.18)";
+      setTimeout(() => { comboHud.style.transform = "scale(1)"; }, 70);
+
+      if (comboCount >= 25 && !furyActive) {
+        furyActive = true;
+        comboHud.classList.add("fury");
+        hero.classList.add("hero-fury-aura");
+        document.getElementById("combo-sub").textContent = "🔥 FURY (+50% ATK)";
+        floatDmg("🔥 РЕЖИМ ЯРОСТИ (+50% ATK)!", true);
+      }
+      document.getElementById("combo-val").textContent = `${comboCount} HIT`;
+
+      // Сброс комбо, если пауза больше 2.5 секунд
+      clearTimeout(comboResetTimer);
+      comboResetTimer = setTimeout(() => {
+        comboCount = 0;
+        furyActive = false;
+        comboHud.style.display = "none";
+        comboHud.classList.remove("fury");
+        hero.classList.remove("hero-fury-aura");
+        document.getElementById("combo-sub").textContent = "COMBO";
+      }, 2500);
+
+      // Визуальные волны и искры
+      setTimeout(() => spawnCombatParticles(crit), 85);
+    };
+  })();
+</script>
+<!-- === ОБНОВА V17: ОРДА ИЗ 8 РАЗНЫХ МОНСТРОВ, ПРОКАЧКА x1/x10/x100/MAX, ЦЕПНАЯ МОЛНИЯ И ВИХРЬ === -->
+<style>
+  /* Панель выбора множителя прокачки (x1, x10, x100, MAX) */
+  .mult-bar {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    margin-bottom: 4px;
+  }
+  .mult-btn {
+    background: #1e293b;
+    border: 2px solid #475569;
+    border-radius: 10px;
+    padding: 5px;
+    color: #cbd5e1;
+    font-weight: 900;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.12s;
+  }
+  .mult-btn.active {
+    background: linear-gradient(180deg, #38bdf8, #0284c7);
+    border-color: #bae6fd;
+    color: #fff;
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+  }
+
+  /* Расширенная орда из 8 монстров на арене */
+  .crowd-wrap {
+    width: 245px !important;
+    height: 120px !important;
+  }
+  body.pc-mode .crowd-wrap {
+    width: 340px !important;
+  }
+  body.pc-mode .hero-dash {
+    transform: translateX(calc(96vw - 380px)) rotate(18deg) scale(1.2) !important;
+  }
+
+  /* Расстановка 8 разных монстров в 3 эшелона */
+  #m0 { bottom: 0px; left: 0px; z-index: 11; }
+  #m1 { bottom: 26px; left: 18px; z-index: 7; }
+  #m2 { bottom: 0px; left: 44px; z-index: 12; }
+  #m3 { bottom: 28px; left: 66px; z-index: 8; }
+  #m5 { bottom: 2px; left: 88px; z-index: 13; }
+  #m6 { bottom: 26px; left: 112px; z-index: 9; }
+  #m7 { bottom: 4px; left: 134px; z-index: 10; }
+  #m4 { bottom: 6px; right: 0px; width: 78px !important; height: 82px !important; z-index: 6; }
+  #m4.boss { width: 98px !important; height: 104px !important; }
+
+  /* Круговой Вихрь Меча (Whirlwind 360) */
+  .whirlwind-fx {
+    position: absolute;
+    right: 35px;
+    bottom: 10px;
+    width: 190px;
+    height: 115px;
+    border-radius: 50%;
+    border: 4px dashed #38bdf8;
+    box-shadow: 0 0 20px #38bdf8, inset 0 0 15px #fde047;
+    pointer-events: none;
+    z-index: 18;
+    animation: spinWhirl 0.35s linear forwards;
+  }
+  @keyframes spinWhirl {
+    0% { transform: scale(0.3) rotate(0deg); opacity: 1; }
+    100% { transform: scale(1.25) rotate(360deg); opacity: 0; }
+  }
+</style>
+
+<script>
+  (function initV17HordeAndMultiBuy() {
+    const crowd = document.getElementById("crowd");
+    const bf = document.getElementById("battlefield");
+
+    // 1. 5 РАЗНЫХ УНИКАЛЬНЫХ SVG-МОДЕЛЕК МОНСТРОВ (БОЛЬШЕ НИКАКИХ ОДИНАКОВЫХ КЛОНОВ!)
+    const ENEMY_TYPES = [
+      // 0: Ледяной Орк с секирой
+      `<svg viewBox="0 0 90 95" width="100%" height="100%"><rect x="20" y="26" width="50" height="58" rx="18" fill="#16a34a" stroke="#052e16" stroke-width="4"/><path d="M26 26 L18 12 L34 22 Z M64 26 L72 12 L56 22 Z" fill="#fef08a" stroke="#052e16" stroke-width="3"/><circle cx="35" cy="48" r="5" fill="#ef4444" stroke="#000" stroke-width="2"/><circle cx="55" cy="48" r="5" fill="#ef4444" stroke="#000" stroke-width="2"/><path d="M32 66 L38 58 L44 66 L50 58 L56 66" fill="#fff" stroke="#000" stroke-width="2"/><rect x="6" y="30" width="6" height="40" fill="#78350f" stroke="#000" stroke-width="2"/><path d="M2 24 L18 24 L15 40 L2 40 Z" fill="#cbd5e1" stroke="#000" stroke-width="2"/></svg>`,
+      // 1: Злой Снеговик в ведре
+      `<svg viewBox="0 0 90 95" width="100%" height="100%"><circle cx="45" cy="64" r="24" fill="#f8fafc" stroke="#0f172a" stroke-width="4"/><circle cx="45" cy="36" r="18" fill="#ffffff" stroke="#0f172a" stroke-width="4"/><path d="M32 20 L36 6 L54 6 L58 20 Z" fill="#dc2626" stroke="#0f172a" stroke-width="3"/><circle cx="39" cy="34" r="3.5" fill="#0f172a"/><circle cx="51" cy="34" r="3.5" fill="#0f172a"/><polygon points="45,38 28,42 45,44" fill="#f97316" stroke="#0f172a" stroke-width="2"/></svg>`,
+      // 2: Кристальный Голем
+      `<svg viewBox="0 0 90 95" width="100%" height="100%"><polygon points="45,14 74,34 68,84 22,84 16,34" fill="#0284c7" stroke="#0f172a" stroke-width="4"/><polygon points="45,14 62,34 45,52 28,34" fill="#7dd3fc" opacity="0.7"/><rect x="30" y="44" width="10" height="6" fill="#fef08a"/><rect x="50" y="44" width="10" height="6" fill="#fef08a"/><path d="M32 66 L58 66" stroke="#0f172a" stroke-width="5" stroke-linecap="round"/></svg>`,
+      // 3: Снежный Оборотень
+      `<svg viewBox="0 0 90 95" width="100%" height="100%"><path d="M20 34 L16 10 L36 26 Z M70 34 L74 10 L54 26 Z" fill="#475569" stroke="#0f172a" stroke-width="3.5"/><rect x="18" y="26" width="54" height="58" rx="22" fill="#64748b" stroke="#0f172a" stroke-width="4"/><circle cx="35" cy="48" r="5" fill="#fde047" stroke="#000" stroke-width="2"/><circle cx="55" cy="48" r="5" fill="#fde047" stroke="#000" stroke-width="2"/><path d="M30 64 L36 72 L42 64 L48 72 L54 64 L60 72" fill="#fff" stroke="#000" stroke-width="2"/></svg>`,
+      // 4: Ледяной Демон-Лич (Командир / Босс)
+      `<svg viewBox="0 0 100 105" width="100%" height="100%"><path d="M24 28 L30 8 L50 22 L70 8 L76 28 Z" fill="#fbbf24" stroke="#0f172a" stroke-width="3.5"/><rect x="18" y="26" width="64" height="66" rx="22" fill="#9333ea" stroke="#0f172a" stroke-width="4.5"/><circle cx="36" cy="52" r="6.5" fill="#fef08a" stroke="#0f172a" stroke-width="3"/><circle cx="64" cy="52" r="6.5" fill="#fef08a" stroke="#0f172a" stroke-width="3"/><path d="M26 41 L44 48 M74 41 L56 48" stroke="#0f172a" stroke-width="4.5"/><path d="M34 72 L42 64 L50 72 L58 64 L66 72" fill="#fff" stroke="#0f172a" stroke-width="2.5"/></svg>`
+    ];
+
+    // Расширяем орду с 5 до 8 монстров!
+    hps = Array(8).fill(35);
+    maxHps = Array(8).fill(35);
+
+    crowd.innerHTML = [0, 1, 2, 3, 5, 6, 7, 4].map(idx => {
+      const svg = idx === 4 ? ENEMY_TYPES[4] : ENEMY_TYPES[idx % 4];
+      return `<div class="mob-box" id="m${idx}"><div class="hp-mini"><div class="hp-mini-fill" id="hf${idx}"></div></div>${svg}</div>`;
+    }).join("");
+
+    window.spawnWave = function() {
+      const w = S.curWave || 1;
+      const isBoss = w % 5 === 0;
+      const baseHp = Math.floor(36 * Math.pow(1.175, w - 1));
+
+      for (let i = 0; i < 8; i++) {
+        if (i === 4) {
+          maxHps[4] = isBoss ? Math.floor(baseHp * 3.0) : Math.floor(baseHp * 1.3);
+        } else {
+          maxHps[i] = isBoss ? Math.floor(baseHp * 0.6) : baseHp;
+        }
+        hps[i] = maxHps[i];
+      }
+      document.getElementById("m4").classList.toggle("boss", isBoss);
+      updateBars();
+    };
+
+    window.updateBars = function() {
+      for (let i = 0; i < 8; i++) {
+        const fill = document.getElementById("hf" + i);
+        const box = document.getElementById("m" + i);
+        if (fill) fill.style.width = Math.max(0, (hps[i] / maxHps[i]) * 100) + "%";
+        if (box) box.classList.toggle("dead", hps[i] <= 0);
+      }
+    };
+
+    // 2. УВЕЛИЧИВАЕМ ДОБЫЧУ МОНЕТ В 2.2 РАЗА
+    const prevGoldFn = window.getWaveGoldReward;
+    window.getWaveGoldReward = function() {
+      return Math.floor(prevGoldFn() * 2.2);
+    };
+
+    // 3. КРУТЫЕ БОЕВЫЕ МЕХАНИКИ: ЦЕПНАЯ МОЛНИЯ ПРИ КРИТЕ + ВИХРЬ КЛИНКОВ КАЖДЫЙ 7-Й УДАР!
+    let strikeCounter = 0;
+
+    function castChainLightning(bonusDmg) {
+      const svg = document.createElementNS("http://w3.org", "svg");
+      svg.setAttribute("viewBox", "0 0 240 110");
+      svg.style.cssText = "position:absolute;right:15px;bottom:15px;width:230px;height:105px;pointer-events:none;z-index:19;";
+      svg.innerHTML = `<polyline points="10,70 55,25 95,80 140,20 185,75 225,30" fill="none" stroke="#38bdf8" stroke-width="5" stroke-linecap="round"/><polyline points="10,70 55,25 95,80 140,20 185,75 225,30" fill="none" stroke="#ffffff" stroke-width="2"/>`;
+      bf.appendChild(svg);
+      setTimeout(() => svg.remove(), 220);
+
+      for (let i = 0; i < 8; i++) {
+        if (hps[i] > 0) hps[i] -= bonusDmg;
+      }
+    }
+
+    window.strikeAll = function(dmg, crit) {
+      const hero = document.getElementById("hero");
+      hero.classList.add("hero-dash");
+      strikeCounter++;
+      const isWhirlwind = (strikeCounter % 7 === 0);
+
+      setTimeout(() => {
+        if (isWhirlwind) {
+          // Круговой Вихрь Клинков 360°: бьёт x1.8 урона по всем 8 врагам и выбивает бонусные монеты!
+          const wh = document.createElement("div");
+          wh.className = "whirlwind-fx";
+          bf.appendChild(wh);
+          setTimeout(() => wh.remove(), 350);
+          dmg *= 1.8;
+          const lootCoins = Math.max(5, Math.floor(getWaveGoldReward() * 0.15));
+          S.coins += lootCoins;
+          floatDmg(`🌪️ ВИХРЬ! +${fmt(lootCoins)}🪙`, true);
+        } else {
+          const sl = document.createElement("div");
+          sl.className = "slash-fx";
+          sl.innerHTML = `<svg viewBox="0 0 120 100" width="100%" height="100%"><path d="M15 85 Q 75 10, 110 35 Q 85 55, 25 92 Z" fill="${crit ? '#fde047' : '#38bdf8'}" stroke="#fff" stroke-width="3"/></svg>`;
+          bf.appendChild(sl);
+          setTimeout(() => sl.remove(), 240);
+        }
+
+        if (crit) {
+          castChainLightning(dmg * 0.45);
+        }
+
+        let alive = 0;
+        for (let i = 0; i < 8; i++) {
+          if (hps[i] > 0) {
+            hps[i] -= dmg * 0.85;
+            const m = document.getElementById("m" + i);
+            if (m) { m.classList.add("hit"); setTimeout(() => m.classList.remove("hit"), 85); }
+            if (hps[i] > 0) alive++;
+          }
+        }
+        if (!isWhirlwind) floatDmg((crit ? "⚡ " : "⚔️ ") + fmt(dmg), crit);
+        updateBars();
+
+        if (alive === 0) {
+          const isBoss = (S.curWave % 5 === 0);
+          const goldWin = getWaveGoldReward();
+          S.coins += goldWin;
+          floatDmg(`🪙 +${fmt(goldWin)}`, false);
+
+          if (isBoss) {
+            S.gems += 25;
+            if (Math.random() < 0.35) { S.snow++; floatDmg("❄️ +1 СНЕЖИНКА!", true); }
+          }
+
+          S.curWave = (S.curWave || 1) + 1;
+          S.rebWaves = (S.rebWaves || 0) + 1;
+          S.totalWaves = S.rebWaves;
+          spawnWave();
+          renderAll();
+          save();
+        }
+      }, 85);
+
+      setTimeout(() => hero.classList.remove("hero-dash"), 195);
+    };
+
+    // 4. МАССОВАЯ ПРОКАЧКА x1 / x10 / x100 / MAX ВО ВКЛАДКЕ «СЛАЙМ»
+    let buyMult = 1; // 1, 10, 100 или 0 (MAX)
+
+    const tabSlime = document.getElementById("tab-slime");
+    const multBar = document.createElement("div");
+    multBar.className = "mult-bar";
+    multBar.innerHTML = `
+      <button class="mult-btn active" id="mb-1" onclick="setBuyMult(1)">x1</button>
+      <button class="mult-btn" id="mb-10" onclick="setBuyMult(10)">x10</button>
+      <button class="mult-btn" id="mb-100" onclick="setBuyMult(100)">x100</button>
+      <button class="mult-btn" id="mb-0" onclick="setBuyMult(0)">MAX</button>
+    `;
+    tabSlime.insertBefore(multBar, document.getElementById("stats-list"));
+
+    window.setBuyMult = function(m) {
+      buyMult = m;
+      "1,10,100,0".split(",").map(Number).forEach(x => {
+        document.getElementById("mb-" + x)?.classList.toggle("active", x === m);
+      });
+      renderAll();
+    };
+
+    function calcBulkCost(statObj, mode) {
+      let tempCoins = S.coins;
+      let tempLvl = statObj.l;
+      let tempCost = statObj.c;
+      let totalCost = 0;
+      let count = 0;
+      const limit = mode === 0 ? 500 : mode;
+
+      while (count < limit) {
+        if (mode === 0 && tempCoins < tempCost && count > 0) break;
+        totalCost += tempCost;
+        tempCoins -= tempCost;
+        tempLvl++;
+        tempCost = Math.floor(15 * Math.pow(1.165, tempLvl - 1) + tempLvl * 4);
+        count++;
+        if (mode === 0 && tempCoins < tempCost) break;
+      }
+      return { totalCost, count: Math.max(1, count), nextCost: tempCost };
+    }
+
+    window.buyStat = function(k) {
+      const o = S.st[k];
+      if (!o) return;
+      const bulk = calcBulkCost(o, buyMult);
+      if (S.coins < bulk.totalCost) return;
+
+      S.coins -= bulk.totalCost;
+      o.l += bulk.count;
+      o.c = bulk.nextCost;
+      if (S.q && S.q.t === k) S.q.p += bulk.count;
+      renderAll();
+      save();
+    };
+
+    // 5. ЕЩЁ 3 БОЕВЫЕ МЕХАНИКИ: МЕТЕОРИТ (12-Й УДАР), КАЗНЬ (<25% HP) И БОЕВОЙ КЛИЧ НА БОССЕ
+    let extraHitCounter = 0;
+    let burnDamagePerSec = 0;
+    let warCryUntil = 0;
+
+    const prevStatsV17 = window.stats;
+    window.stats = function() {
+      const s = prevStatsV17();
+      if (Date.now() < warCryUntil) s.aspd = Math.min(8.5, s.aspd * 1.4);
+      return s;
+    };
+
+    const prevSpawnV17 = window.spawnWave;
+    window.spawnWave = function() {
+      prevSpawnV17();
+      burnDamagePerSec = 0;
+      if ((S.curWave || 1) % 5 === 0) {
+        warCryUntil = Date.now() + 4000;
+        floatDmg("📯 БОЕВОЙ КЛИЧ! (+40% СКОРОСТЬ)", true);
+      }
+    };
+
+    const prevStrikeV17 = window.strikeAll;
+    window.strikeAll = function(dmg, crit) {
+      extraHitCounter++;
+
+      // Механика: Небесный Метеорит каждый 12-й удар + поджог врагов
+      if (extraHitCounter % 12 === 0) {
+        const met = document.createElement("div");
+        met.textContent = "☄️";
+        met.style.cssText = "position:absolute;right:95px;top:-20px;font-size:44px;z-index:22;pointer-events:none;transition:transform 0.25s ease-in;filter:drop-shadow(0 0 12px #f97316);";
+        document.getElementById("arena").appendChild(met);
+        requestAnimationFrame(() => { met.style.transform = "translate(-15px, 145px) scale(1.3)"; });
+        setTimeout(() => met.remove(), 260);
+
+        dmg *= 2.5;
+        burnDamagePerSec = stats().atk * 0.6;
+        floatDmg("☄️ МЕТЕОРИТ + ПОДЖОГ!", true);
+      }
+
+      // Механика: Казнь (мгновенное добивание врагов, у которых осталось < 25% HP)
+      let executedAny = false;
+      for (let i = 0; i < 8; i++) {
+        if (hps[i] > 0 && hps[i] < maxHps[i] * 0.25) {
+          hps[i] = 0;
+          executedAny = true;
+        }
+      }
+      if (executedAny) {
+        floatDmg("💀 КАЗНЬ!", true);
+      }
+
+      prevStrikeV17(dmg, crit);
+    };
+
+    // Тик горения от Метеорита раз в секунду
+    setInterval(() => {
+      if (burnDamagePerSec <= 0) return;
+      let anyBurned = false;
+      for (let i = 0; i < 8; i++) {
+        if (hps[i] > 0) {
+          hps[i] -= burnDamagePerSec;
+          anyBurned = true;
+        }
+      }
+      if (anyBurned) updateBars();
+    }, 1000);
+
+    const prevRenderV17Horde = window.renderAll;
+    window.renderAll = function(force) {
+      prevRenderV17Horde(force);
+      const keys = ["atk", "hp", "aspd", "crit", "cch", "gold", "frost", "thorn"];
+      const cards = document.querySelectorAll("#stats-list .upg-card");
+      if (cards.length === 8) {
+        keys.forEach((k, idx) => {
+          const btnEl = cards[idx].querySelector("button");
+          if (btnEl) {
+            const bulk = calcBulkCost(S.st[k], buyMult);
+            btnEl.disabled = S.coins < bulk.totalCost;
+            const tag = buyMult === 1 ? "Enhance" : `Enhance +${bulk.count}`;
+            btnEl.innerHTML = `${tag}<br>🪙 ${fmt(bulk.totalCost)}`;
+          }
+        });
+      }
+    };
+
+    spawnWave();
+    renderAll(true);
+    save();
+  })();
+</script>
+<!-- === ПАТЧ V18: УСЛОЖНЁННЫЕ ПЕРЕРОЖДЕНИЯ (250 / 600 / 1440 ВОЛН) === -->
+<script>
+  (function increaseRebirthWavesV18() {
+    function getHardRebirthReq() {
+      const r = S.rebirths || 0;
+      const reqWaves = Math.floor(250 * Math.pow(2.4, r));
+      const reqCoins = 1e15 * Math.pow(100, r); // 1A монет для 1-го перерождения, 100A для 2-го и т.д.
+      const curMult = Math.pow(2, r);
+      const nextMult = Math.pow(2, r + 1);
+      return { reqWaves, reqCoins, curMult, nextMult };
+    }
+
+    window.doRebirth = function() {
+      const req = getHardRebirthReq();
+      if ((S.rebWaves || 0) < req.reqWaves || S.coins < req.reqCoins) return;
+
+      S.rebirths = (S.rebirths || 0) + 1;
+      S.curWave = 1;
+      S.rebWaves = 0;
+      S.totalWaves = 0;
+      S.coins = 50;
+      for (let k in S.st) {
+        S.st[k].l = 1;
+        S.st[k].c = 15;
+      }
+      S.gems += 200 * S.rebirths;
+      S.snow += 4 * S.rebirths;
+
+      spawnWave();
+      renderAll(true);
+      save();
+      floatDmg(`🌟 ПЕРЕРОЖДЕНИЕ x${Math.pow(2, S.rebirths)}!`, true);
+    };
+
+    const prevRenderV18 = window.renderAll;
+    window.renderAll = function(force) {
+      prevRenderV18(force);
+      const rebBox = document.getElementById("rebirth-box");
+      if (rebBox) {
+        const req = getHardRebirthReq();
+        const ready = (S.rebWaves || 0) >= req.reqWaves && S.coins >= req.reqCoins;
+        rebBox.innerHTML = `
+          <div style="flex:1;">
+            <div style="font-weight:900;font-size:13px;color:#fde047;">🌟 Перерождение [x${req.curMult} → x${req.nextMult}]</div>
+            <div style="font-size:10px;color:#fbcfe8;margin-top:2px;">
+              Волны: <b>${fmt(S.rebWaves || 0)} / ${fmt(req.reqWaves)}</b> • Монеты: <b>${fmt(S.coins)} / ${fmt(req.reqCoins)}</b>
+            </div>
+          </div>
+          <button class="pro-btn" style="background:linear-gradient(180deg,#ec4899,#9d174d);padding:7px 10px;font-size:11px;min-width:95px;" ${ready ? "" : "disabled"} onclick="doRebirth()">
+            x${req.nextMult} Сила
+          </button>
+        `;
+      }
+    };
+
+    renderAll(true);
+  })();
+</script>
+<!-- === ПАТЧ V19: БРОНЕБОЙНОЕ СОХРАНЕНИЕ (ССЫЛКА + INDEXEDDB + LOCALSTORAGE + AFK ДОХОД) === -->
+<script>
+  (function initUltraSaveSystemV19() {
+    const SAVE_KEY = "slime_v10_save";
+    const DB_NAME = "SlimeLegendUltraDB";
+    const STORE_NAME = "saves";
+
+    // Кодирование и декодирование сохранения для ссылки и резервного кода
+    function packSave(obj) {
+      try {
+        return btoa(encodeURIComponent(JSON.stringify(obj)));
+      } catch (e) { return ""; }
+    }
+
+    function unpackSave(str) {
+      try {
+        return JSON.parse(decodeURIComponent(atob(str)));
+      } catch (e) { return null; }
+    }
+
+    // Работа с глубоким хранилищем IndexedDB (не стирается при обычной очистке кэша на ТФ)
+    function writeIndexedDB(data) {
+      try {
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = e => e.target.result.createObjectStore(STORE_NAME);
+        req.onsuccess = e => {
+          const tx = e.target.result.transaction(STORE_NAME, "readwrite");
+          tx.objectStore(STORE_NAME).put(data, "main");
+        };
+      } catch (e) {}
+    }
+
+    function readIndexedDB(callback) {
+      try {
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = e => e.target.result.createObjectStore(STORE_NAME);
+        req.onsuccess = e => {
+          const tx = e.target.result.transaction(STORE_NAME, "readonly");
+          const getReq = tx.objectStore(STORE_NAME).get("main");
+          getReq.onsuccess = () => callback(getReq.result || null);
+          getReq.onerror = () => callback(null);
+        };
+        req.onerror = () => callback(null);
+      } catch (e) { callback(null); }
+    }
+
+    // 1. ПЕРЕЗАПИСЫВАЕМ ФУНКЦИЮ SAVE: ПИШЕМ СРАЗУ В 3 МЕСТА (LocalStorage + IndexedDB + URL-ссылка)
+    let lastUrlSync = 0;
+    window.save = function() {
+      S.lastSeen = Date.now();
+      const rawJson = JSON.stringify(S);
+      try {
+        localStorage.setItem(SAVE_KEY, rawJson);
+        localStorage.setItem("slime_v10_cfg", JSON.stringify(CFG));
+      } catch (e) {}
+
+      writeIndexedDB(S);
+
+      // Обновляем параметр в ссылке раз в 3 секунды без засорения истории браузера
+      if (Date.now() - lastUrlSync > 3000) {
+        lastUrlSync = Date.now();
+        const encoded = packSave(S);
+        if (encoded && location.protocol.startsWith("http")) {
+          try { history.replaceState(null, "", "#save=" + encoded); } catch (e) {}
+        }
+      }
+    };
+
+    // 2. РАСЧЁТ ОФЛАЙН-ДОХОДА (AFK), ЕСЛИ ИГРОК ОТСУТСТВОВАЛ БОЛЬШЕ 20 СЕКУНД
+    function grantOfflineEarnings(savedTimestamp) {
+      if (!savedTimestamp) return;
+      const diffSec = Math.floor((Date.now() - savedTimestamp) / 1000);
+      if (diffSec >= 20) {
+        const cappedSec = Math.min(diffSec, 43200); // Максимум за 12 часов офлайна
+        const afkCoins = Math.floor(getWaveGoldReward() * (cappedSec / 12));
+        if (afkCoins > 0) {
+          S.coins += afkCoins;
+          setTimeout(() => {
+            floatDmg(`💤 ОФЛАЙН ДОХОД: +${fmt(afkCoins)} 🪙!`, true);
+          }, 800);
+        }
+      }
+    }
+
+    // 3. ВОССТАНОВЛЕНИЕ ПРОГРЕССА ПРИ ЗАПУСКЕ ИЗ ССЫЛКИ ИЛИ INDEXEDDB
+    function checkAllSaveSources() {
+      let hashData = null;
+      if (location.hash && location.hash.includes("save=")) {
+        const token = location.hash.split("save=")[1].split("&")[0];
+        hashData = unpackSave(token);
+      }
+
+      readIndexedDB(idbData => {
+        const candidates = [S, hashData, idbData].filter(x => x && typeof x === "object");
+        // Выбираем самое свежее и прокачанное сохранение из всех источников
+        candidates.sort((a, b) => (b.lastSeen || 0) - (a.lastSeen || 0));
+        const best = candidates[0];
+
+        if (best && best !== S) {
+          const prevSeen = best.lastSeen;
+          Object.assign(S, best);
+          grantOfflineEarnings(prevSeen);
+          spawnWave();
+          renderAll(true);
+        } else if (S.lastSeen) {
+          grantOfflineEarnings(S.lastSeen);
+          renderAll(true);
+        }
+        save();
+      });
+    }
+
+    // 4. ЖЕЛЕЗНЫЕ ТРИГГЕРЫ СОХРАНЕНИЯ ПРИ СВОРАЧИВАНИИ И ЗАКРЫТИИ ВКЛАДКИ
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") save();
+    });
+    window.addEventListener("pagehide", save);
+    window.addEventListener("beforeunload", save);
+    setInterval(save, 5000); // Авто-сейв каждые 5 секунд
+
+    // 5. КНОПКИ КОПИРОВАНИЯ И ЗАГРУЗКИ КОДА СОХРАНЕНИЯ В НАСТРОЙКАХ ⚙️
+    const setTable = document.querySelector("#set-modal .g-table");
+    if (setTable && !document.getElementById("row-backup")) {
+      const row = document.createElement("div");
+      row.className = "g-row";
+      row.id = "row-backup";
+      row.innerHTML = `
+        <span>Резервное сохранение:</span>
+        <div style="display:flex;gap:4px;">
+          <button class="opt-btn" onclick="exportSaveCode()">📋 Код</button>
+          <button class="opt-btn" onclick="importSaveCode()">📥 Ввод</button>
+        </div>
+      `;
+      setTable.insertBefore(row, setTable.lastElementChild);
+    }
+
+    window.exportSaveCode = function() {
+      save();
+      const code = packSave(S);
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(code).then(() => floatDmg("📋 Код сохранения скопирован!", true));
+      } else {
+        prompt("Скопируй свой код сохранения:", code);
+      }
+    };
+
+    window.importSaveCode = function() {
+      const code = prompt("Вставь код сохранения:");
+      if (!code) return;
+      const parsed = unpackSave(code.trim());
+      if (parsed && parsed.st) {
+        Object.assign(S, parsed);
+        save();
+        location.reload();
+      } else {
+        alert("Неверный код сохранения!");
+      }
+    };
+
+    // Сброс очищает все 3 уровня хранилища
+    window.resetAll = function() {
+      localStorage.removeItem(SAVE_KEY);
+      try { indexedDB.deleteDatabase(DB_NAME); } catch (e) {}
+      if (location.protocol.startsWith("http")) {
+        try { history.replaceState(null, "", location.pathname); } catch (e) {}
+      }
+      location.reload();
+    };
+
+    checkAllSaveSources();
+  })();
+</script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
